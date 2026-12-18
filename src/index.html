@@ -1,82 +1,106 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Vibe</title>
 <style>
-:root{--bg:#eef0f2;--card:#fff;--tx:#1b2418;--mu:#7b8576;--ac:#7fc060;--acs:#d6edc6;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0f120e;--card:#191e17;--tx:#eef3ea;--mu:#91998c;--ac:#8fd16f;--acs:#2a3a22}}
+:root{--bg:#eef0f2;--card:#fff;--tx:#1b2418;--mu:#7b8576;--ac:#4c9a38;--c1:#4c9a38;--c2:#1b3314;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f120e;--card:#191e17;--tx:#eef3ea;--mu:#91998c}}
 *{box-sizing:border-box;margin:0}
 body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx);height:100dvh;display:grid;grid-template:"n m" 1fr "b b" auto/76px 1fr;overflow:hidden}
 button{font:inherit;cursor:pointer;border:0;color:var(--tx);background:transparent}
 nav{grid-area:n;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0}
 nav img{width:40px;margin-bottom:10px}
 nav button,#ctl button{width:46px;height:46px;border-radius:14px;font-size:20px}
-nav .on,#ctl .on{background:var(--acs)}
-main{grid-area:m;overflow:auto;padding:28px 32px;border-radius:22px;background:linear-gradient(170deg,var(--acs),var(--card) 320px)}
-h1{font-size:clamp(46px,9vw,88px);line-height:.95;font-weight:800}
+nav .on,#ctl .on{background:color-mix(in srgb,var(--ac) 25%,transparent)}
+main{grid-area:m;overflow:auto;padding:28px 32px;border-radius:22px;background:linear-gradient(170deg,color-mix(in srgb,var(--c1) 30%,var(--card)),var(--card) 320px);transition:background .4s}
+main.np{background:linear-gradient(165deg,var(--c1),var(--c2));color:#fff}
+main.np small{color:#ffffffb8}main.np button{color:#fff}main.np .row button{background:#ffffff26}
+h1{font-size:clamp(38px,7vw,64px);line-height:1;font-weight:800}
 h1 span,h2 span{color:var(--ac)}
-h2{margin:28px 0 14px;font-size:26px}
+h2{margin:26px 0 14px;font-size:24px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .row button{padding:12px 18px;border-radius:14px;background:var(--bg)}
-.row .pri{background:var(--ac);color:#10200a;font-weight:600}
+.row .pri{background:var(--ac);color:#fff;font-weight:600}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
 .card{cursor:pointer}.card b,.card small,.tr b,.tr small,#now b,#now small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 small{color:var(--mu)}
 .art{aspect-ratio:1;border-radius:14px;margin-bottom:8px;position:relative;overflow:hidden;display:grid;place-items:center;font-size:44px;color:#fff}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.art:after{content:"";position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.28) 1.5px,transparent 1.7px) 0 0/7px 7px}
+.art:after{content:"";position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.22) 1.5px,transparent 1.7px) 0 0/7px 7px}
 .tr{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;cursor:pointer}
-.tr:hover,.tr.cur{background:var(--acs)}.tr div{flex:1;min-width:0}
-#bar{grid-area:b;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.tr:hover,.tr.cur{background:color-mix(in srgb,var(--ac) 20%,transparent)}.tr div{flex:1;min-width:0}
+#bar{grid-area:b;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--c1) 12%,var(--bg));transition:background .4s}
 #now{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
-#cv{width:48px;height:48px;border-radius:10px;background:var(--acs);object-fit:cover}
+#cv{width:48px;height:48px;border-radius:10px;flex:none}
 #mid{flex:2;min-width:280px;display:flex;flex-direction:column;align-items:center}
-#ctl{display:flex;gap:4px}#ctl .big{background:var(--ac);color:#10200a;border-radius:50%}
+#ctl{display:flex;gap:4px}#ctl .big{background:var(--ac);color:#fff;border-radius:50%}
 #sk{display:flex;align-items:center;gap:8px;width:100%}#seek{flex:1}
 input[type=range]{accent-color:var(--ac)}#vol{width:100px}
-.now{text-align:center;max-width:420px;margin:auto}.now .art{font-size:96px;margin-bottom:20px}
+.now{text-align:center;max-width:440px;margin:auto}.now h2{margin-top:0}
+.vinyl{width:min(68vw,340px);aspect-ratio:1;border-radius:50%;margin:8px auto 28px;background:#111;position:relative;display:grid;place-items:center;box-shadow:0 22px 50px #0006;animation:spin 14s linear infinite;animation-play-state:paused}
+.vinyl.on{animation-play-state:running}
+.vinyl:before{content:"";position:absolute;inset:5%;border-radius:50%;background:repeating-radial-gradient(#0000 0 5px,#ffffff12 5px 6px)}
+.lab{width:60%;aspect-ratio:1;border-radius:50%;position:relative}
+.lab:after{content:"";position:absolute;inset:46%;border-radius:50%;background:#111}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.vinyl{animation:none}}
 @media(max-width:700px){body{grid-template:"m" 1fr "b" auto "n" auto/1fr}
 nav{flex-direction:row;justify-content:space-around;padding:4px 0 calc(4px + env(safe-area-inset-bottom))}nav img{display:none}
 main{padding:20px 16px;border-radius:0 0 22px 22px}#vol{display:none}#mid{order:3;flex:1 1 100%}#bar{padding-bottom:6px}}
 </style></head><body>
 <nav id=nav></nav><main id=main></main>
 <footer id=bar>
-<div id=now><img id=cv alt=""><div><b id=tt>Chưa phát</b><small id=ar></small></div></div>
+<div id=now><div id=cv></div><div><b id=tt>Chưa phát</b><small id=ar></small></div></div>
 <div id=mid><div id=ctl><button id=sh title="Ngẫu nhiên">⇄</button><button id=pv>⏮</button><button id=pp class=big>▶</button><button id=nx>⏭</button><button id=rp title="Lặp">↻</button></div>
 <div id=sk><small id=cur>0:00</small><input type=range id=seek min=0 max=1000 value=0><small id=tot>0:00</small></div></div>
 <input type=range id=vol min=0 max=1 step=.01 value=1>
 </footer>
-<input type=file id=fi multiple accept="audio/*,video/mp4,.flac,.m4a,.mp3" hidden>
+<input type=file id=fi multiple accept="audio/*,video/mp4,.flac,.m4a,.mp3" hidden><input type=file id=fc accept="image/*" hidden>
 <script>
 const T=window.__TAURI__,inv=T.core.invoke,isA=/Android/i.test(navigator.userAgent),$=s=>document.querySelector(s),A=new Audio();
 let lib=[],AL=[],q=[],i=-1,view='home',shuf=false,rep=0;
+const cov=JSON.parse(localStorage.cov||'{}'),key=t=>t.album||t.id,nm=t=>t.album||t.title;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmt=s=>s>0?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
-const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return`linear-gradient(135deg,hsl(${h} 50% 45%),hsl(${(h+50)%360} 55% 28%))`};
+const hh=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
+const hue=s=>`linear-gradient(135deg,hsl(${hh(s)} 50% 45%),hsl(${(hh(s)+50)%360} 55% 28%))`;
 const db=new Promise(r=>{const o=indexedDB.open('vibe',1);o.onupgradeneeded=()=>o.result.createObjectStore('f');o.onsuccess=()=>r(o.result)});
 const idb=async(m,...a)=>{const d=await db;return new Promise(r=>{const o=d.transaction('f','readwrite').objectStore('f')[m](...a);o.onsuccess=()=>r(o.result)})};
-const art=t=>`<div class=art style="background:${hue(t.album)}">${t.cover?`<img src="${t.cover}">`:'♪'}</div>`;
+// ---- ảnh bìa & màu ----
+const shrink=(u,z=300)=>new Promise(r=>{const m=new Image();m.onload=()=>{const c=document.createElement('canvas');c.width=c.height=z;const w=m.width,h=m.height,s=Math.min(w,h);c.getContext('2d').drawImage(m,(w-s)/2,(h-s)/2,s,s,0,0,z,z);r(c.toDataURL('image/jpeg',.82))};m.onerror=()=>r('');m.src=u});
+const frame=src=>new Promise(r=>{const v=document.createElement('video');v.crossOrigin='anonymous';v.muted=true;v.preload='auto';setTimeout(()=>r(''),8000);v.onloadeddata=()=>{v.currentTime=Math.min(5,(v.duration||4)/4)};v.onseeked=()=>{try{const w=v.videoWidth,h=v.videoHeight,s=Math.min(w,h);if(!s)return r('');const c=document.createElement('canvas');c.width=c.height=300;c.getContext('2d').drawImage(v,(w-s)/2,(h-s)/2,s,s,0,0,300,300);r(c.toDataURL('image/jpeg',.8))}catch{r('')}};v.onerror=()=>r('');v.src=src});
+async function getCover(t){if(t.cover!==undefined)return 0;let c=cov[t.id]||(t.path?await inv('cover',{path:t.path}):'');if(c&&!cov[t.id])c=await shrink(c);if(!c&&/\.mp4$/i.test(t.path||t.name||''))c=await frame(t.src);t.cover=c||'';return 1}
+function hsv(r,g,b){r/=255;g/=255;b/=255;const x=Math.max(r,g,b),n=Math.min(r,g,b),d=x-n;let h=0;if(d){h=x==r?((g-b)/d)%6:x==g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return[h,x?d/x:0]}
+function hsl(h,s,l){const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return[f(0),f(8),f(4)]}
+const palette=u=>new Promise(r=>{const m=new Image();m.onload=()=>{const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(m,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let R=0,G=0,B=0,W=0;for(let k=0;k<d.length;k+=4){const w=.1+(Math.max(d[k],d[k+1],d[k+2])-Math.min(d[k],d[k+1],d[k+2]))/255;R+=d[k]*w;G+=d[k+1]*w;B+=d[k+2]*w;W+=w}r(hsv(R/W,G/W,B/W))};m.onerror=()=>r(null);m.src=u});
+async function theme(t){let h=hh(nm(t)),s=.55;if(t.cover){const p=await palette(t.cover);if(p){h=p[0];s=Math.max(.35,Math.min(.8,p[1]))}}
+ const a=hsl(h,s,.42),b=hsl((h+30)%360,s,.2),c=hsl(h,s,.45),R=document.documentElement.style;
+ R.setProperty('--c1',`rgb(${a})`);R.setProperty('--c2',`rgb(${b})`);R.setProperty('--ac',`rgb(${c})`);return[a,b]}
+const n32=c=>(0xFF000000|c[0]<<16|c[1]<<8|c[2])|0;
+// ---- giao diện ----
+const art=t=>`<div class=art style="background:${hue(nm(t))}">${t.cover?`<img src="${t.cover}">`:'♪'}</div>`;
 const addBtns=`<button onclick="add()">＋ Thêm file</button>${isA?'':'<button onclick="add(1)">📁 Thêm thư mục</button>'}`;
 function go(v){view=v;show()}
 function show(){
  $('#nav').innerHTML='<img src=logo.svg alt="Vibe">'+[['home','⌂'],['songs','♫'],['now','◉']].map(([v,g])=>`<button class="${v==view?'on':''}" onclick="go('${v}')">${g}</button>`).join('')+'<button onclick="add()">＋</button>';
- const m=$('#main');
- if(!lib.length){m.innerHTML=`<h1>My<br><span>Vibe</span></h1><p style="margin-top:14px;color:var(--mu)">Chưa có bài nào. Thêm nhạc từ máy để bắt đầu.</p><div class=row>${addBtns}</div>`;return}
+ const m=$('#main');m.className=view=='now'&&lib.length?'np':'';
+ if(!lib.length){m.innerHTML=`<h1>My <span>Vibe</span></h1><p style="margin-top:14px;color:var(--mu)">Chưa có bài nào. Thêm nhạc từ máy để bắt đầu.</p><div class=row>${addBtns}</div>`;return}
  if(view=='songs')m.innerHTML='<h2>Tất cả <span>bài hát</span></h2>'+lib.map((t,n)=>`<div class="tr ${q[i]==t?'cur':''}" onclick="play(${n})"><div><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.info||'')}</small></div><small>${fmt(t.dur)}</small></div>`).join('');
- else if(view=='now'){const t=q[i]||lib[0];m.innerHTML=`<div class=now>${art(t)}<h2>${esc(t.title)}</h2><small>${esc(t.artist)} — ${esc(t.album)}</small><p><small>${esc(t.info||'')}</small></p></div>`}
- else{AL=[...new Set(lib.map(t=>t.album))];m.innerHTML=`<h1>My<br><span>Vibe</span></h1><div class=row><button class=pri onclick="play(0)">▶ Phát</button><button onclick="shufAll()">⇄ Ngẫu nhiên</button>${addBtns}</div><h2>Your <span>Albums</span></h2><div class=cards>${AL.map((a,n)=>{const t=lib.find(x=>x.album==a);return`<div class=card onclick="playAlbum(${n})">${art(t)}<b>${esc(a)}</b><small>${esc(t.artist)}</small></div>`}).join('')}</div>`;covers()}
+ else if(view=='now'){const t=q[i]||lib[0];m.innerHTML=`<div class=now><div class="vinyl ${A.paused?'':'on'}"><div class=lab style="background:${t.cover?`url(${t.cover}) center/cover`:hue(nm(t))}"></div></div><h2>${esc(t.title)}</h2><small>${esc(t.artist)}${t.album?' — '+esc(t.album):''}</small><p><small>${esc(t.info||'')}</small></p><div class=row style="justify-content:center"><button onclick="pick()">🖼 Đổi ảnh bìa</button></div></div>`}
+ else{AL=[...new Set(lib.map(key))];m.innerHTML=`<h1>My <span>Vibe</span></h1><div class=row><button class=pri onclick="play(0)">▶ Phát</button><button onclick="shufAll()">⇄ Ngẫu nhiên</button>${addBtns}</div><h2>Nghe <span>lại</span></h2><div class=cards>${AL.map((a,n)=>{const t=lib.find(x=>key(x)==a);return`<div class=card onclick="playAlbum(${n})">${art(t)}<b>${esc(nm(t))}</b><small>${esc(t.artist)}</small></div>`}).join('')}</div>`;covers()}
 }
-async function covers(){let c=0;await Promise.all(AL.map(async a=>{const t=lib.find(x=>x.album==a);if(t.cover===undefined&&t.path){t.cover=await inv('cover',{path:t.path})||'';c++}}));if(c&&view=='home')show()}
+async function covers(){const r=await Promise.all(AL.map(a=>getCover(lib.find(x=>key(x)==a))));if(r.some(x=>x)&&view=='home')show()}
+// ---- phát nhạc ----
 function play(n,l=lib){q=[...l];i=n;load()}
-function playAlbum(n){play(0,lib.filter(t=>t.album==AL[n]))}
+function playAlbum(n){play(0,lib.filter(t=>key(t)==AL[n]))}
 function shufAll(){shuf=true;$('#sh').classList.add('on');play(Math.floor(Math.random()*lib.length))}
-function load(){const t=q[i];A.src=t.src;A.play();if(t.cover===undefined&&t.path)inv('cover',{path:t.path}).then(c=>{t.cover=c||'';upd()});upd()}
+function load(){const t=q[i];A.src=t.src;A.play();upd(1);getCover(t).then(c=>c&&upd(1))}
 const toggle=()=>A.src&&(A.paused?A.play():A.pause());
 const nx=()=>{if(!q.length)return;i=shuf?Math.floor(Math.random()*q.length):(i+1)%q.length;load()};
 const pv=()=>{if(!q.length)return;if(A.currentTime>3)A.currentTime=0;else{i=(i-1+q.length)%q.length;load()}};
-function upd(){const t=q[i];if(!t)return;$('#tt').textContent=t.title;$('#ar').textContent=t.artist;$('#cv').src=t.cover||'';$('#pp').textContent=A.paused?'▶':'⏸';
- if(navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:t.cover?[{src:t.cover}]:[]});
- if(isA)inv('plugin:widget|update',{title:t.title,artist:t.artist,playing:!A.paused}).catch(()=>{});
- if(view!='home')show()}
+function upd(full){const t=q[i];if(!t)return;$('#tt').textContent=t.title;$('#ar').textContent=t.artist;$('#cv').style.background=t.cover?`url(${t.cover}) center/cover`:hue(nm(t));$('#pp').textContent=A.paused?'▶':'⏸';
+ if(navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album||'',artwork:t.cover?[{src:t.cover}]:[]});
+ theme(t).then(([a,b])=>{if(isA)inv('plugin:widget|update',{title:t.title,artist:t.artist,playing:!A.paused,cover:(t.cover||'').split(',')[1]||'',c1:n32(a),c2:n32(b)}).catch(()=>{})});
+ const v=$('.vinyl');if(v&&!full)v.classList.toggle('on',!A.paused);else if(view!='home')show()}
 A.onended=()=>rep==2?A.play():(rep==0&&i==q.length-1&&!shuf)?upd():nx();
-A.onplay=A.onpause=upd;
+A.onplay=A.onpause=()=>upd();
 A.ontimeupdate=()=>{$('#cur').textContent=fmt(A.currentTime);$('#tot').textContent=fmt(A.duration);$('#seek').value=A.duration?A.currentTime/A.duration*1000:0};
 $('#seek').oninput=e=>{if(A.duration)A.currentTime=e.target.value/1000*A.duration};
 $('#vol').oninput=e=>A.volume=e.target.value;
@@ -85,12 +109,16 @@ $('#sh').onclick=e=>e.currentTarget.classList.toggle('on',shuf=!shuf);
 $('#rp').onclick=e=>{rep=(rep+1)%3;e.currentTarget.textContent=['↻','🔁','🔂'][rep];e.currentTarget.classList.toggle('on',rep>0)};
 if(navigator.mediaSession)[['play',toggle],['pause',toggle],['previoustrack',pv],['nexttrack',nx]].forEach(([a,f])=>navigator.mediaSession.setActionHandler(a,f));
 if(isA)T.core.addPluginListener('widget','widget',e=>({prev:pv,next:nx,play:toggle})[e.a]?.());
+// ---- thêm nhạc / đổi ảnh bìa ----
+async function setCover(t,u){if(!t||!u)return;t.cover=await shrink(u);cov[t.id]=t.cover;localStorage.cov=JSON.stringify(cov);upd(1)}
+async function pick(){const t=q[i];if(!t)return;if(isA)return $('#fc').click();const p=await T.dialog.open({filters:[{name:'Ảnh',extensions:['png','jpg','jpeg']}]});if(p)setCover(t,await inv('img',{path:p}))}
+$('#fc').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>setCover(q[i],r.result);r.readAsDataURL(f)};
 function merge(r){const s=new Set(lib.map(t=>t.id));lib.push(...r.filter(t=>!s.has(t.id)));lib.sort((a,b)=>a.title.localeCompare(b.title));if(!isA)localStorage.lib=JSON.stringify(lib.map(({src,cover,...x})=>x));show()}
 async function add(dir){
  if(isA)return $('#fi').click();
  const p=await T.dialog.open({multiple:true,directory:!!dir,filters:dir?undefined:[{name:'Audio',extensions:['mp3','m4a','mp4','flac','wav','ogg','opus','aac']}]});
  if(!p)return;const r=await inv('scan',{paths:[].concat(p)});
  merge(r.map(t=>({...t,id:t.path,src:T.core.convertFileSrc(t.path)})))}
-$('#fi').onchange=async e=>{const r=[];for(const f of e.target.files){const m=await inv('tags',new Uint8Array(await f.slice(0,3e6).arrayBuffer()));const t={...m,title:m.title||f.name.replace(/\.[^.]+$/,''),id:f.name+f.size};t.src=URL.createObjectURL(f);t.dur=await new Promise(k=>{const a=new Audio(t.src);a.onloadedmetadata=()=>k(a.duration);a.onerror=()=>k(0)});await idb('put',{m:t,b:f},t.id);r.push(t)}merge(r)};
+$('#fi').onchange=async e=>{const r=[];for(const f of e.target.files){const m=await inv('tags',new Uint8Array(await f.slice(0,3e6).arrayBuffer()));const t={...m,name:f.name,title:m.title||f.name.replace(/\.[^.]+$/,''),id:f.name+f.size};t.cover=m.cover?await shrink(m.cover):undefined;t.src=URL.createObjectURL(f);t.dur=await new Promise(k=>{const a=new Audio(t.src);a.onloadedmetadata=()=>k(a.duration);a.onerror=()=>k(0)});await idb('put',{m:{...t,cover:undefined},b:f},t.id);r.push(t)}merge(r)};
 (async()=>{if(isA)(await idb('getAll')).forEach(({m,b})=>{m.src=URL.createObjectURL(b);lib.push(m)});else JSON.parse(localStorage.lib||'[]').forEach(t=>{t.src=T.core.convertFileSrc(t.path);lib.push(t)});lib.sort((a,b)=>a.title.localeCompare(b.title));show()})();
 </script></body></html>

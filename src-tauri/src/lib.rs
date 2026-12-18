@@ -15,7 +15,7 @@ struct Track { path: String, #[serde(flatten)] m: Meta }
 
 // Đọc tag + thông số chất lượng (định dạng, bit depth, sample rate)
 fn meta<R: Read + Seek>(r: R, stem: &str) -> Meta {
-    let mut m = Meta { title: stem.into(), artist: "Unknown".into(), album: "Unknown".into(), ..Default::default() };
+    let mut m = Meta { title: stem.into(), artist: "Unknown".into(), album: String::new(), ..Default::default() };
     if let Ok(p) = Probe::new(BufReader::new(r)).guess_file_type() {
         if let Ok(f) = p.read() {
             if let Some(t) = f.primary_tag().or_else(|| f.first_tag()) {
@@ -51,8 +51,26 @@ fn scan(paths: Vec<String>) -> Vec<Track> {
         }).collect()
 }
 
+fn img_data(path: &str) -> Option<String> {
+    let b = std::fs::read(path).ok()?;
+    let m = if path.to_lowercase().ends_with("png") { "image/png" } else { "image/jpeg" };
+    Some(format!("data:{m};base64,{}", B64.encode(b)))
+}
+
 #[tauri::command]
-fn cover(path: String) -> Option<String> { meta(std::fs::File::open(path).ok()?, "").cover }
+fn img(path: String) -> Option<String> { img_data(&path) }
+
+// Ảnh bìa: nhúng trong file -> cover.jpg/folder.jpg cạnh file
+#[tauri::command]
+fn cover(path: String) -> Option<String> {
+    let c = meta(std::fs::File::open(&path).ok()?, "").cover;
+    c.or_else(|| {
+        let dir = std::path::Path::new(&path).parent()?;
+        ["cover.jpg", "folder.jpg", "front.jpg", "cover.png", "folder.png"].iter()
+            .map(|n| dir.join(n)).find(|f| f.exists())
+            .and_then(|f| img_data(&f.to_string_lossy()))
+    })
+}
 
 // Android: nhận vài MB đầu của file (raw bytes) để đọc tag
 #[tauri::command]
@@ -76,7 +94,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(widget())
-        .invoke_handler(tauri::generate_handler![scan, cover, tags])
+        .invoke_handler(tauri::generate_handler![scan, cover, tags, img])
         .run(tauri::generate_context!())
         .expect("lỗi khi chạy Vibe");
 }
