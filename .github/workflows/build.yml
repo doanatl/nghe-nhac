@@ -32,10 +32,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
       - run: echo "NDK_HOME=$ANDROID_NDK_HOME" >> $GITHUB_ENV
-      - run: npx --yes @tauri-apps/cli@2 icon src/logo.svg
-      - run: npx --yes @tauri-apps/cli@2 android init --ci
+      - run: npm install
+      - run: npx tauri icon src/logo.svg
+      - run: npx tauri android init --ci
       - run: bash setup-widget.sh
-      - run: npx --yes @tauri-apps/cli@2 android build --apk --debug --target aarch64
+      - run: npx tauri android build --apk --debug --target aarch64
       - uses: actions/upload-artifact@v4
         with:
           name: Vibe-Android
