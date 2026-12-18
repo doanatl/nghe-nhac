@@ -1,0 +1,96 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Vibe</title>
+<style>
+:root{--bg:#eef0f2;--card:#fff;--tx:#1b2418;--mu:#7b8576;--ac:#7fc060;--acs:#d6edc6;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f120e;--card:#191e17;--tx:#eef3ea;--mu:#91998c;--ac:#8fd16f;--acs:#2a3a22}}
+*{box-sizing:border-box;margin:0}
+body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx);height:100dvh;display:grid;grid-template:"n m" 1fr "b b" auto/76px 1fr;overflow:hidden}
+button{font:inherit;cursor:pointer;border:0;color:var(--tx);background:transparent}
+nav{grid-area:n;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0}
+nav img{width:40px;margin-bottom:10px}
+nav button,#ctl button{width:46px;height:46px;border-radius:14px;font-size:20px}
+nav .on,#ctl .on{background:var(--acs)}
+main{grid-area:m;overflow:auto;padding:28px 32px;border-radius:22px;background:linear-gradient(170deg,var(--acs),var(--card) 320px)}
+h1{font-size:clamp(46px,9vw,88px);line-height:.95;font-weight:800}
+h1 span,h2 span{color:var(--ac)}
+h2{margin:28px 0 14px;font-size:26px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.row button{padding:12px 18px;border-radius:14px;background:var(--bg)}
+.row .pri{background:var(--ac);color:#10200a;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.card{cursor:pointer}.card b,.card small,.tr b,.tr small,#now b,#now small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+small{color:var(--mu)}
+.art{aspect-ratio:1;border-radius:14px;margin-bottom:8px;position:relative;overflow:hidden;display:grid;place-items:center;font-size:44px;color:#fff}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.art:after{content:"";position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.28) 1.5px,transparent 1.7px) 0 0/7px 7px}
+.tr{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;cursor:pointer}
+.tr:hover,.tr.cur{background:var(--acs)}.tr div{flex:1;min-width:0}
+#bar{grid-area:b;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+#now{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
+#cv{width:48px;height:48px;border-radius:10px;background:var(--acs);object-fit:cover}
+#mid{flex:2;min-width:280px;display:flex;flex-direction:column;align-items:center}
+#ctl{display:flex;gap:4px}#ctl .big{background:var(--ac);color:#10200a;border-radius:50%}
+#sk{display:flex;align-items:center;gap:8px;width:100%}#seek{flex:1}
+input[type=range]{accent-color:var(--ac)}#vol{width:100px}
+.now{text-align:center;max-width:420px;margin:auto}.now .art{font-size:96px;margin-bottom:20px}
+@media(max-width:700px){body{grid-template:"m" 1fr "b" auto "n" auto/1fr}
+nav{flex-direction:row;justify-content:space-around;padding:4px 0 calc(4px + env(safe-area-inset-bottom))}nav img{display:none}
+main{padding:20px 16px;border-radius:0 0 22px 22px}#vol{display:none}#mid{order:3;flex:1 1 100%}#bar{padding-bottom:6px}}
+</style></head><body>
+<nav id=nav></nav><main id=main></main>
+<footer id=bar>
+<div id=now><img id=cv alt=""><div><b id=tt>Chưa phát</b><small id=ar></small></div></div>
+<div id=mid><div id=ctl><button id=sh title="Ngẫu nhiên">⇄</button><button id=pv>⏮</button><button id=pp class=big>▶</button><button id=nx>⏭</button><button id=rp title="Lặp">↻</button></div>
+<div id=sk><small id=cur>0:00</small><input type=range id=seek min=0 max=1000 value=0><small id=tot>0:00</small></div></div>
+<input type=range id=vol min=0 max=1 step=.01 value=1>
+</footer>
+<input type=file id=fi multiple accept="audio/*,video/mp4,.flac,.m4a,.mp3" hidden>
+<script>
+const T=window.__TAURI__,inv=T.core.invoke,isA=/Android/i.test(navigator.userAgent),$=s=>document.querySelector(s),A=new Audio();
+let lib=[],AL=[],q=[],i=-1,view='home',shuf=false,rep=0;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=s=>s>0?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return`linear-gradient(135deg,hsl(${h} 50% 45%),hsl(${(h+50)%360} 55% 28%))`};
+const db=new Promise(r=>{const o=indexedDB.open('vibe',1);o.onupgradeneeded=()=>o.result.createObjectStore('f');o.onsuccess=()=>r(o.result)});
+const idb=async(m,...a)=>{const d=await db;return new Promise(r=>{const o=d.transaction('f','readwrite').objectStore('f')[m](...a);o.onsuccess=()=>r(o.result)})};
+const art=t=>`<div class=art style="background:${hue(t.album)}">${t.cover?`<img src="${t.cover}">`:'♪'}</div>`;
+const addBtns=`<button onclick="add()">＋ Thêm file</button>${isA?'':'<button onclick="add(1)">📁 Thêm thư mục</button>'}`;
+function go(v){view=v;show()}
+function show(){
+ $('#nav').innerHTML='<img src=logo.svg alt="Vibe">'+[['home','⌂'],['songs','♫'],['now','◉']].map(([v,g])=>`<button class="${v==view?'on':''}" onclick="go('${v}')">${g}</button>`).join('')+'<button onclick="add()">＋</button>';
+ const m=$('#main');
+ if(!lib.length){m.innerHTML=`<h1>My<br><span>Vibe</span></h1><p style="margin-top:14px;color:var(--mu)">Chưa có bài nào. Thêm nhạc từ máy để bắt đầu.</p><div class=row>${addBtns}</div>`;return}
+ if(view=='songs')m.innerHTML='<h2>Tất cả <span>bài hát</span></h2>'+lib.map((t,n)=>`<div class="tr ${q[i]==t?'cur':''}" onclick="play(${n})"><div><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.info||'')}</small></div><small>${fmt(t.dur)}</small></div>`).join('');
+ else if(view=='now'){const t=q[i]||lib[0];m.innerHTML=`<div class=now>${art(t)}<h2>${esc(t.title)}</h2><small>${esc(t.artist)} — ${esc(t.album)}</small><p><small>${esc(t.info||'')}</small></p></div>`}
+ else{AL=[...new Set(lib.map(t=>t.album))];m.innerHTML=`<h1>My<br><span>Vibe</span></h1><div class=row><button class=pri onclick="play(0)">▶ Phát</button><button onclick="shufAll()">⇄ Ngẫu nhiên</button>${addBtns}</div><h2>Your <span>Albums</span></h2><div class=cards>${AL.map((a,n)=>{const t=lib.find(x=>x.album==a);return`<div class=card onclick="playAlbum(${n})">${art(t)}<b>${esc(a)}</b><small>${esc(t.artist)}</small></div>`}).join('')}</div>`;covers()}
+}
+async function covers(){let c=0;await Promise.all(AL.map(async a=>{const t=lib.find(x=>x.album==a);if(t.cover===undefined&&t.path){t.cover=await inv('cover',{path:t.path})||'';c++}}));if(c&&view=='home')show()}
+function play(n,l=lib){q=[...l];i=n;load()}
+function playAlbum(n){play(0,lib.filter(t=>t.album==AL[n]))}
+function shufAll(){shuf=true;$('#sh').classList.add('on');play(Math.floor(Math.random()*lib.length))}
+function load(){const t=q[i];A.src=t.src;A.play();if(t.cover===undefined&&t.path)inv('cover',{path:t.path}).then(c=>{t.cover=c||'';upd()});upd()}
+const toggle=()=>A.src&&(A.paused?A.play():A.pause());
+const nx=()=>{if(!q.length)return;i=shuf?Math.floor(Math.random()*q.length):(i+1)%q.length;load()};
+const pv=()=>{if(!q.length)return;if(A.currentTime>3)A.currentTime=0;else{i=(i-1+q.length)%q.length;load()}};
+function upd(){const t=q[i];if(!t)return;$('#tt').textContent=t.title;$('#ar').textContent=t.artist;$('#cv').src=t.cover||'';$('#pp').textContent=A.paused?'▶':'⏸';
+ if(navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:t.cover?[{src:t.cover}]:[]});
+ if(isA)inv('plugin:widget|update',{title:t.title,artist:t.artist,playing:!A.paused}).catch(()=>{});
+ if(view!='home')show()}
+A.onended=()=>rep==2?A.play():(rep==0&&i==q.length-1&&!shuf)?upd():nx();
+A.onplay=A.onpause=upd;
+A.ontimeupdate=()=>{$('#cur').textContent=fmt(A.currentTime);$('#tot').textContent=fmt(A.duration);$('#seek').value=A.duration?A.currentTime/A.duration*1000:0};
+$('#seek').oninput=e=>{if(A.duration)A.currentTime=e.target.value/1000*A.duration};
+$('#vol').oninput=e=>A.volume=e.target.value;
+$('#pp').onclick=toggle;$('#nx').onclick=nx;$('#pv').onclick=pv;$('#now').onclick=()=>go('now');
+$('#sh').onclick=e=>e.currentTarget.classList.toggle('on',shuf=!shuf);
+$('#rp').onclick=e=>{rep=(rep+1)%3;e.currentTarget.textContent=['↻','🔁','🔂'][rep];e.currentTarget.classList.toggle('on',rep>0)};
+if(navigator.mediaSession)[['play',toggle],['pause',toggle],['previoustrack',pv],['nexttrack',nx]].forEach(([a,f])=>navigator.mediaSession.setActionHandler(a,f));
+if(isA)T.core.addPluginListener('widget','widget',e=>({prev:pv,next:nx,play:toggle})[e.a]?.());
+function merge(r){const s=new Set(lib.map(t=>t.id));lib.push(...r.filter(t=>!s.has(t.id)));lib.sort((a,b)=>a.title.localeCompare(b.title));if(!isA)localStorage.lib=JSON.stringify(lib.map(({src,cover,...x})=>x));show()}
+async function add(dir){
+ if(isA)return $('#fi').click();
+ const p=await T.dialog.open({multiple:true,directory:!!dir,filters:dir?undefined:[{name:'Audio',extensions:['mp3','m4a','mp4','flac','wav','ogg','opus','aac']}]});
+ if(!p)return;const r=await inv('scan',{paths:[].concat(p)});
+ merge(r.map(t=>({...t,id:t.path,src:T.core.convertFileSrc(t.path)})))}
+$('#fi').onchange=async e=>{const r=[];for(const f of e.target.files){const m=await inv('tags',new Uint8Array(await f.slice(0,3e6).arrayBuffer()));const t={...m,title:m.title||f.name.replace(/\.[^.]+$/,''),id:f.name+f.size};t.src=URL.createObjectURL(f);t.dur=await new Promise(k=>{const a=new Audio(t.src);a.onloadedmetadata=()=>k(a.duration);a.onerror=()=>k(0)});await idb('put',{m:t,b:f},t.id);r.push(t)}merge(r)};
+(async()=>{if(isA)(await idb('getAll')).forEach(({m,b})=>{m.src=URL.createObjectURL(b);lib.push(m)});else JSON.parse(localStorage.lib||'[]').forEach(t=>{t.src=T.core.convertFileSrc(t.path);lib.push(t)});lib.sort((a,b)=>a.title.localeCompare(b.title));show()})();
+</script></body></html>
