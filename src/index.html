@@ -25,6 +25,7 @@ small{color:var(--mu)}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .art:after{content:"";position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.22) 1.5px,transparent 1.7px) 0 0/7px 7px}
 .tr{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;cursor:pointer}
+.x{width:34px;height:34px;border-radius:10px;font-size:14px;color:var(--mu)}.x:hover{background:color-mix(in srgb,var(--ac) 25%,transparent);color:var(--tx)}
 .tr:hover,.tr.cur{background:color-mix(in srgb,var(--ac) 20%,transparent)}.tr div{flex:1;min-width:0}
 #bar{grid-area:b;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--c1) 12%,var(--bg));transition:background .4s}
 #now{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
@@ -82,7 +83,7 @@ function show(){
  $('#nav').innerHTML='<img src=logo.svg alt="Vibe">'+[['home','⌂'],['songs','♫'],['now','◉']].map(([v,g])=>`<button class="${v==view?'on':''}" onclick="go('${v}')">${g}</button>`).join('')+'<button onclick="add()">＋</button>';
  const m=$('#main');m.className=view=='now'&&lib.length?'np':'';
  if(!lib.length){m.innerHTML=`<h1>My <span>Vibe</span></h1><p style="margin-top:14px;color:var(--mu)">Chưa có bài nào. Thêm nhạc từ máy để bắt đầu.</p><div class=row>${addBtns}</div>`;return}
- if(view=='songs')m.innerHTML='<h2>Tất cả <span>bài hát</span></h2>'+lib.map((t,n)=>`<div class="tr ${q[i]==t?'cur':''}" onclick="play(${n})"><div><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.info||'')}</small></div><small>${fmt(t.dur)}</small></div>`).join('');
+ if(view=='songs')m.innerHTML='<h2>Tất cả <span>bài hát</span></h2><div class=row style="margin:0 0 10px"><button id=clr onclick="clr()">🗑 Xóa tất cả</button></div>'+lib.map((t,n)=>`<div class="tr ${q[i]==t?'cur':''}" onclick="play(${n})"><div><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.info||'')}</small></div><small>${fmt(t.dur)}</small><button class=x title="Xóa khỏi thư viện" onclick="event.stopPropagation();del(${n})">✕</button></div>`).join('');
  else if(view=='now'){const t=q[i]||lib[0];m.innerHTML=`<div class=now><div class="vinyl ${A.paused?'':'on'}"><div class=lab style="background:${t.cover?`url(${t.cover}) center/cover`:hue(nm(t))}"></div></div><h2>${esc(t.title)}</h2><small>${esc(t.artist)}${t.album?' — '+esc(t.album):''}</small><p><small>${esc(t.info||'')}</small></p><div class=row style="justify-content:center"><button onclick="pick()">🖼 Đổi ảnh bìa</button></div></div>`}
  else{AL=[...new Set(lib.map(key))];m.innerHTML=`<h1>My <span>Vibe</span></h1><div class=row><button class=pri onclick="play(0)">▶ Phát</button><button onclick="shufAll()">⇄ Ngẫu nhiên</button>${addBtns}</div><h2>Nghe <span>lại</span></h2><div class=cards>${AL.map((a,n)=>{const t=lib.find(x=>key(x)==a);return`<div class=card onclick="playAlbum(${n})">${art(t)}<b>${esc(nm(t))}</b><small>${esc(t.artist)}</small></div>`}).join('')}</div>`;covers()}
 }
@@ -113,7 +114,14 @@ if(isA)T.core.addPluginListener('widget','widget',e=>({prev:pv,next:nx,play:togg
 async function setCover(t,u){if(!t||!u)return;t.cover=await shrink(u);cov[t.id]=t.cover;localStorage.cov=JSON.stringify(cov);upd(1)}
 async function pick(){const t=q[i];if(!t)return;if(isA)return $('#fc').click();const p=await T.dialog.open({filters:[{name:'Ảnh',extensions:['png','jpg','jpeg']}]});if(p)setCover(t,await inv('img',{path:p}))}
 $('#fc').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>setCover(q[i],r.result);r.readAsDataURL(f)};
-function merge(r){const s=new Set(lib.map(t=>t.id));lib.push(...r.filter(t=>!s.has(t.id)));lib.sort((a,b)=>a.title.localeCompare(b.title));if(!isA)localStorage.lib=JSON.stringify(lib.map(({src,cover,...x})=>x));show()}
+function save(){if(!isA)localStorage.lib=JSON.stringify(lib.map(({src,cover,...x})=>x))}
+const saveCov=()=>localStorage.cov=JSON.stringify(cov);
+async function del(n){const t=lib[n];lib.splice(n,1);delete cov[t.id];saveCov();if(isA)await idb('delete',t.id);save();show()}
+let sure=0;
+async function clr(){if(!sure){sure=1;$('#clr').textContent='Bấm lại để xóa hết';setTimeout(()=>{if(sure){sure=0;show()}},3000);return}
+ sure=0;if(isA)await idb('clear');lib=[];q=[];i=-1;A.pause();A.removeAttribute('src');A.load();for(const k in cov)delete cov[k];saveCov();save();
+ $('#tt').textContent='Chưa phát';$('#ar').textContent='';$('#cv').style.background='';show()}
+function merge(r){const s=new Set(lib.map(t=>t.id));lib.push(...r.filter(t=>!s.has(t.id)));lib.sort((a,b)=>a.title.localeCompare(b.title));save();show()}
 async function add(dir){
  if(isA)return $('#fi').click();
  const p=await T.dialog.open({multiple:true,directory:!!dir,filters:dir?undefined:[{name:'Audio',extensions:['mp3','m4a','mp4','flac','wav','ogg','opus','aac']}]});
