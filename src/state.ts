@@ -1,0 +1,46 @@
+export type TrackSource = "local" | "ytmusic";
+
+export interface Track {
+  id: string;
+  title: string;
+  artist: string;
+  duration_secs: number | null;
+  source: TrackSource;
+  uri: string;
+  thumbnail: string | null;
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  tracks: Track[];
+}
+
+export type LoopMode = "none" | "all" | "one";
+
+export interface PlayerStatus {
+  current_track: Track | null;
+  is_playing: boolean;
+  volume: number;
+  queue_index: number | null;
+  queue_len: number;
+  shuffle: boolean;
+  loop_mode: LoopMode;
+}
+
+export interface AppErrorPayload {
+  kind: string;
+  message: string;
+}
+
+export type ActiveTab = "search" | "local" | "playlist" | "queue";
+
+export const state = {
+  activeTab: "search" as ActiveTab,
+  searchResults: [] as Track[],
+  localTracks: [] as Track[],
+  playlists: [] as Playlist[],
+  selectedPlaylistId: null as string | null,
+  queue: [] as Track[],
+  player: null as PlayerStatus | null,
+};

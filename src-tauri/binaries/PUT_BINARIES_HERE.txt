@@ -1,0 +1,5 @@
+Đặt 2 tệp thực thi sau vào thư mục này (Windows 64-bit):
+1. yt-dlp.exe  (tải từ GitHub: yt-dlp/yt-dlp -> Releases)
+2. mpv.exe     (tải bản Windows 64-bit shinchiro kèm các file .dll nếu có)
+
+Ghi chú: Nếu chưa đặt vào đây, app sẽ tự động thử gọi yt-dlp.exe / mpv.exe trong PATH hệ thống.

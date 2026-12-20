@@ -1,0 +1,376 @@
+import { api } from "./api";
+import { state, type ActiveTab, type AppErrorPayload, type Track } from "./state";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const statusBar = $("status-bar");
+const errorToast = $("error-toast");
+const playlistListEl = $("playlist-list");
+const trackListEl = $("track-list");
+
+let toastTimer: number | undefined;
+
+function setStatus(msg: string) {
+  statusBar.textContent = msg;
+}
+
+function showError(err: unknown) {
+  const payload = err as Partial<AppErrorPayload>;
+  const text = payload?.message
+    ? `[${payload.kind ?? "ERROR"}] ${payload.message}`
+    : String(err);
+
+  errorToast.textContent = text;
+  errorToast.classList.remove("hidden");
+  setStatus("Có lỗi xảy ra");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => errorToast.classList.add("hidden"), 5000);
+}
+
+function formatDuration(secs: number | null): string {
+  if (!secs || secs <= 0) return "--:--";
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function renderPlayer() {
+  const p = state.player;
+  const titleEl = $("np-title");
+  const artistEl = $("np-artist");
+  const playBtn = $("btn-play-pause");
+  const shuffleBtn = $("btn-shuffle");
+  const loopBtn = $("btn-loop");
+  const volSlider = $<HTMLInputElement>("volume-slider");
+  const volVal = $("volume-val");
+
+  if (!p || !p.current_track) {
+    titleEl.textContent = "Chưa phát bài nào";
+    artistEl.textContent = "—";
+    playBtn.textContent = "▶";
+  } else {
+    titleEl.textContent = p.current_track.title;
+    artistEl.textContent = `${p.current_track.artist} · ${p.current_track.source === "ytmusic" ? "YT Music" : "Local"}`;
+    playBtn.textContent = p.is_playing ? "⏸" : "▶";
+  }
+
+  if (p) {
+    shuffleBtn.classList.toggle("active", p.shuffle);
+    loopBtn.classList.toggle("active", p.loop_mode !== "none");
+    loopBtn.textContent = p.loop_mode === "one" ? "↻1" : "↻";
+    volSlider.value = String(p.volume);
+    volVal.textContent = `${p.volume}%`;
+  }
+}
+
+function renderPlaylists() {
+  playlistListEl.innerHTML = "";
+  if (state.playlists.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.style.padding = "12px 4px";
+    empty.textContent = "Chưa có playlist nào";
+    playlistListEl.appendChild(empty);
+    return;
+  }
+
+  for (const pl of state.playlists) {
+    const li = document.createElement("li");
+    li.className = `list-item ${pl.id === state.selectedPlaylistId ? "active" : ""}`;
+
+    const label = document.createElement("span");
+    label.textContent = `${pl.name} (${pl.tracks.length})`;
+    label.style.flex = "1";
+    label.onclick = () => {
+      state.selectedPlaylistId = pl.id;
+      switchTab("playlist");
+      renderPlaylists();
+    };
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn danger";
+    delBtn.textContent = "✕";
+    delBtn.title = "Xóa playlist";
+    delBtn.onclick = async (e) => {
+      e.stopPropagation();
+      try {
+        await api.deletePlaylist(pl.id);
+        if (state.selectedPlaylistId === pl.id) state.selectedPlaylistId = null;
+        await refreshPlaylists();
+        renderTracks();
+      } catch (err) {
+        showError(err);
+      }
+    };
+
+    li.append(label, delBtn);
+    playlistListEl.appendChild(li);
+  }
+}
+
+function getVisibleTracks(): Track[] {
+  switch (state.activeTab) {
+    case "search":
+      return state.searchResults;
+    case "local":
+      return state.localTracks;
+    case "queue":
+      return state.queue;
+    case "playlist": {
+      const pl = state.playlists.find((p) => p.id === state.selectedPlaylistId);
+      return pl ? pl.tracks : [];
+    }
+  }
+}
+
+function renderTracks() {
+  const tracks = getVisibleTracks();
+  trackListEl.innerHTML = "";
+
+  if (tracks.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Danh sách trống.";
+    trackListEl.appendChild(empty);
+    return;
+  }
+
+  tracks.forEach((track, idx) => {
+    const row = document.createElement("div");
+    row.className = "track-row";
+
+    const meta = document.createElement("div");
+    meta.className = "track-meta";
+    const title = document.createElement("div");
+    title.className = "track-title";
+    title.textContent = track.title;
+    const sub = document.createElement("div");
+    sub.className = "track-sub";
+    sub.textContent = `${track.artist} · ${formatDuration(track.duration_secs)} · ${
+      track.source === "ytmusic" ? "YT Music" : "Local"
+    }`;
+    meta.append(title, sub);
+
+    const actions = document.createElement("div");
+    actions.className = "track-actions";
+
+    const playBtn = document.createElement("button");
+    playBtn.className = "btn primary";
+    playBtn.textContent = "Phát";
+    playBtn.onclick = async () => {
+      try {
+        setStatus(`Đang nạp: ${track.title}...`);
+        state.player =
+          state.activeTab === "playlist" || state.activeTab === "local"
+            ? await api.playTracksQueue(tracks, idx)
+            : await api.playTrackNow(track);
+        state.queue = await api.getQueue();
+        renderPlayer();
+        setStatus(`Đang phát: ${track.title}`);
+      } catch (err) {
+        showError(err);
+      }
+    };
+    actions.appendChild(playBtn);
+
+    if (state.activeTab !== "queue") {
+      const qBtn = document.createElement("button");
+      qBtn.className = "btn";
+      qBtn.textContent = "+ Hàng đợi";
+      qBtn.onclick = async () => {
+        try {
+          state.player = await api.addToQueue(track);
+          state.queue = await api.getQueue();
+          renderPlayer();
+          setStatus(`Đã thêm vào hàng đợi: ${track.title}`);
+        } catch (err) {
+          showError(err);
+        }
+      };
+      actions.appendChild(qBtn);
+    }
+
+    if (state.activeTab !== "playlist" && state.playlists.length > 0) {
+      const plBtn = document.createElement("button");
+      plBtn.className = "btn";
+      plBtn.textContent = "+ Playlist";
+      plBtn.onclick = async () => {
+        const targetId = state.selectedPlaylistId ?? state.playlists[0].id;
+        try {
+          await api.addTrackToPlaylist(targetId, track);
+          await refreshPlaylists();
+          setStatus(`Đã lưu vào playlist`);
+        } catch (err) {
+          showError(err);
+        }
+      };
+      actions.appendChild(plBtn);
+    }
+
+    if (state.activeTab === "playlist" && state.selectedPlaylistId) {
+      const rmBtn = document.createElement("button");
+      rmBtn.className = "btn danger";
+      rmBtn.textContent = "Xóa";
+      rmBtn.onclick = async () => {
+        try {
+          await api.removeTrackFromPlaylist(state.selectedPlaylistId!, track.id);
+          await refreshPlaylists();
+          renderTracks();
+        } catch (err) {
+          showError(err);
+        }
+      };
+      actions.appendChild(rmBtn);
+    }
+
+    row.append(meta, actions);
+    trackListEl.appendChild(row);
+  });
+}
+
+function switchTab(tab: ActiveTab) {
+  state.activeTab = tab;
+  document.querySelectorAll<HTMLButtonElement>(".tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.tab === tab);
+  });
+  renderTracks();
+}
+
+async function refreshPlaylists() {
+  state.playlists = await api.listPlaylists();
+  renderPlaylists();
+}
+
+async function refreshStatus() {
+  state.player = await api.getPlayerStatus();
+  state.queue = await api.getQueue();
+  renderPlayer();
+}
+
+function bindEvents() {
+  // Tabs
+  document.querySelectorAll<HTMLButtonElement>(".tab").forEach((btn) => {
+    btn.onclick = () => switchTab(btn.dataset.tab as ActiveTab);
+  });
+
+  // Search YT Music
+  const doSearch = async () => {
+    const q = $<HTMLInputElement>("search-input").value.trim();
+    if (!q) return;
+    try {
+      setStatus(`Đang tìm "${q}" trên YT Music...`);
+      state.searchResults = await api.searchYtMusic(q, 15);
+      switchTab("search");
+      setStatus(`Tìm thấy ${state.searchResults.length} bài hát`);
+    } catch (err) {
+      showError(err);
+    }
+  };
+  $("search-btn").onclick = doSearch;
+  $("search-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") doSearch();
+  });
+
+  // Create playlist
+  $("create-playlist-btn").onclick = async () => {
+    const input = $<HTMLInputElement>("new-playlist-input");
+    const name = input.value.trim();
+    if (!name) return;
+    try {
+      const pl = await api.createPlaylist(name);
+      input.value = "";
+      state.selectedPlaylistId = pl.id;
+      await refreshPlaylists();
+      switchTab("playlist");
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  // Scan local folder
+  $("scan-local-btn").onclick = async () => {
+    const folder = $<HTMLInputElement>("local-folder-input").value.trim();
+    if (!folder) return;
+    try {
+      setStatus(`Đang quét thư mục ${folder}...`);
+      state.localTracks = await api.scanLocalFolder(folder);
+      switchTab("local");
+      setStatus(`Đã tìm thấy ${state.localTracks.length} file nhạc offline`);
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  // Player controls
+  $("btn-play-pause").onclick = async () => {
+    try {
+      state.player = await api.togglePause();
+      renderPlayer();
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  $("btn-next").onclick = async () => {
+    try {
+      setStatus("Đang chuyển bài tiếp...");
+      state.player = await api.nextTrack();
+      renderPlayer();
+      setStatus(state.player.current_track ? `Đang phát: ${state.player.current_track.title}` : "Hết hàng đợi");
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  $("btn-prev").onclick = async () => {
+    try {
+      setStatus("Đang quay lại bài trước...");
+      state.player = await api.prevTrack();
+      renderPlayer();
+      setStatus(state.player.current_track ? `Đang phát: ${state.player.current_track.title}` : "Sẵn sàng");
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  $("btn-shuffle").onclick = async () => {
+    try {
+      state.player = await api.toggleShuffle();
+      renderPlayer();
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  $("btn-loop").onclick = async () => {
+    try {
+      state.player = await api.cycleLoopMode();
+      renderPlayer();
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const volSlider = $<HTMLInputElement>("volume-slider");
+  volSlider.addEventListener("input", async () => {
+    const val = Number(volSlider.value);
+    $("volume-val").textContent = `${val}%`;
+    try {
+      state.player = await api.setVolume(val);
+    } catch (err) {
+      showError(err);
+    }
+  });
+}
+
+async function init() {
+  bindEvents();
+  try {
+    await refreshPlaylists();
+    await refreshStatus();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+init();

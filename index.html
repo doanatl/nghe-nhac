@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MyVibe</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="dot"></span>
+          <h1>MyVibe</h1>
+          <span class="badge">v0.1 · Rust + mpv</span>
+        </div>
+        <div id="status-bar" class="status-bar">Sẵn sàng</div>
+      </header>
+
+      <main class="layout">
+        <!-- Cột trái: Playlist -->
+        <aside class="panel sidebar">
+          <div class="panel-header">
+            <h2>Playlist</h2>
+          </div>
+          <div class="create-row">
+            <input id="new-playlist-input" type="text" placeholder="Tên playlist mới..." />
+            <button id="create-playlist-btn" class="btn primary">Tạo</button>
+          </div>
+          <ul id="playlist-list" class="list"></ul>
+
+          <div class="divider"></div>
+          <div class="panel-header">
+            <h2>Nhạc offline</h2>
+          </div>
+          <div class="create-row">
+            <input id="local-folder-input" type="text" placeholder="VD: D:\Music" />
+            <button id="scan-local-btn" class="btn">Quét</button>
+          </div>
+        </aside>
+
+        <!-- Cột giữa: Tìm kiếm & Danh sách bài hát -->
+        <section class="panel content">
+          <div class="search-bar">
+            <input
+              id="search-input"
+              type="text"
+              placeholder="Tìm bài hát trên YT Music..."
+            />
+            <button id="search-btn" class="btn primary">Tìm YT Music</button>
+          </div>
+
+          <div class="tabs">
+            <button class="tab active" data-tab="search">Kết quả tìm kiếm</button>
+            <button class="tab" data-tab="local">Nhạc máy tính</button>
+            <button class="tab" data-tab="playlist">Playlist đang chọn</button>
+            <button class="tab" data-tab="queue">Hàng đợi (Queue)</button>
+          </div>
+
+          <div id="track-list" class="track-list">
+            <div class="empty">Tìm kiếm bài hát trên YT Music hoặc quét thư mục nhạc offline để bắt đầu.</div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Thanh điều khiển phát nhạc -->
+      <footer class="player-bar">
+        <div class="now-playing">
+          <div id="np-title" class="np-title">Chưa phát bài nào</div>
+          <div id="np-artist" class="np-artist">—</div>
+        </div>
+
+        <div class="controls">
+          <button id="btn-shuffle" class="btn icon" title="Trộn bài (Shuffle)">⇄</button>
+          <button id="btn-prev" class="btn icon" title="Bài trước">⏮</button>
+          <button id="btn-play-pause" class="btn primary icon play" title="Phát / Tạm dừng">▶</button>
+          <button id="btn-next" class="btn icon" title="Bài tiếp (Skip)">⏭</button>
+          <button id="btn-loop" class="btn icon" title="Lặp lại">↻</button>
+        </div>
+
+        <div class="volume-box">
+          <span>Âm lượng</span>
+          <input id="volume-slider" type="range" min="0" max="100" value="80" />
+          <span id="volume-val">80%</span>
+        </div>
+      </footer>
+
+      <div id="error-toast" class="toast hidden"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
