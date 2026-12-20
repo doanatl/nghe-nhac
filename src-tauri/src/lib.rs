@@ -12,14 +12,32 @@ use std::sync::Mutex;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{Manager, RunEvent, WindowEvent};
-use tracing::info;
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tracing::{info, warn};
 
 use commands::AppState;
 use config::resolve_db_path;
 use db::Database;
 use mpv_player::MpvPlayer;
 use queue::PlayQueue;
+
+fn show_or_recreate_main_window(app: &tauri::AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.set_focus();
+    } else {
+        info!("Đang tạo lại cửa sổ giao diện MyVibe từ System Tray...");
+        let res = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            .title("MyVibe")
+            .inner_size(1000.0, 680.0)
+            .min_inner_size(780.0, 520.0)
+            .resizable(true)
+            .build();
+        if let Err(e) = res {
+            warn!(error = %e, "Không thể tạo lại cửa sổ MyVibe");
+        }
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -41,7 +59,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(app_state)
         .setup(|app| {
-            // Tạo System Tray để thu nhỏ chơi game nhưng vẫn phát nhạc ngầm
+            // Tạo System Tray: khi bấm X sẽ hủy cửa sổ WebView2 để giải phóng RAM khi chơi game
             let show_i = MenuItem::with_id(app, "show", "Mở MyVibe", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Thoát hoàn toàn", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
@@ -50,12 +68,7 @@ pub fn run() {
                 .menu(&menu)
                 .tooltip("MyVibe")
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
-                    }
+                    "show" => show_or_recreate_main_window(app),
                     "quit" => {
                         if let Some(state) = app.try_state::<AppState>() {
                             if let Ok(mut player) = state.player.lock() {
@@ -69,13 +82,6 @@ pub fn run() {
                 .build(app)?;
 
             Ok(())
-        })
-        .on_window_event(|window, event| {
-            // Khi bấm nút X: ẩn xuống khay hệ thống thay vì tắt nhạc
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
-            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::search_ytmusic,
@@ -100,13 +106,21 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Lỗi khi khởi tạo ứng dụng Tauri");
 
-    app.run(|app_handle, event| {
-        if let RunEvent::Exit = event {
+    app.run(|app_handle, event| match event {
+        RunEvent::ExitRequested { api, code, .. } => {
+            // Khi bấm nút X đóng hết cửa sổ (code == None), giữ lõi Rust & mpv tiếp tục chạy ngầm
+            if code.is_none() {
+                api.prevent_exit();
+                info!("Cửa sổ đã hủy để giải phóng WebView2; MyVibe tiếp tục chạy ngầm trong System Tray.");
+            }
+        }
+        RunEvent::Exit => {
             if let Some(state) = app_handle.try_state::<AppState>() {
                 if let Ok(mut player) = state.player.lock() {
                     player.shutdown();
                 }
             }
         }
+        _ => {}
     });
 }

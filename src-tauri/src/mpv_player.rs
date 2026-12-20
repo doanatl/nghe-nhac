@@ -69,32 +69,43 @@ impl MpvPlayer {
             .map_err(|e| AppError::Mpv(format!("Không thể khởi chạy mpv.exe: {e}")))?;
         self.child = Some(child);
 
-        // Đợi Named Pipe sẵn sàng (tối đa ~2 giây)
-        for _ in 0..20 {
-            if OpenOptions::new().write(true).open(MPV_PIPE_NAME).is_ok() {
-                return Ok(());
-            }
-            thread::sleep(Duration::from_millis(100));
-        }
-
-        Err(AppError::Mpv("Hết thời gian chờ mpv mở IPC pipe".into()))
+        // Chờ một chút để mpv khởi tạo pipe, tránh mở rồi đóng gấp ngay lập tức gây lỗi 231
+        thread::sleep(Duration::from_millis(250));
+        Ok(())
     }
 
     fn send_command(&mut self, command: serde_json::Value) -> AppResult<()> {
         self.ensure_started()?;
         let payload = format!("{command}\n");
 
-        let mut pipe = OpenOptions::new()
-            .write(true)
-            .open(MPV_PIPE_NAME)
-            .map_err(|e| AppError::Mpv(format!("Không kết nối được IPC pipe của mpv: {e}")))?;
+        // Thử kết nối lại tối đa 25 lần (~1.25 giây) nếu pipe đang bận (os error 231) hoặc chưa sẵn sàng (os error 2)
+        let mut last_err = String::new();
+        for _ in 0..25 {
+            match OpenOptions::new().write(true).open(MPV_PIPE_NAME) {
+                Ok(mut pipe) => {
+                    pipe.write_all(payload.as_bytes())
+                        .map_err(|e| AppError::Mpv(format!("Gửi lệnh tới mpv thất bại: {e}")))?;
+                    pipe.flush()
+                        .map_err(|e| AppError::Mpv(format!("Flush lệnh tới mpv thất bại: {e}")))?;
+                    return Ok(());
+                }
+                Err(e) => {
+                    let code = e.raw_os_error();
+                    if code == Some(231) || code == Some(2) {
+                        last_err = e.to_string();
+                        thread::sleep(Duration::from_millis(50));
+                        continue;
+                    }
+                    return Err(AppError::Mpv(format!(
+                        "Không kết nối được IPC pipe của mpv: {e}"
+                    )));
+                }
+            }
+        }
 
-        pipe.write_all(payload.as_bytes())
-            .map_err(|e| AppError::Mpv(format!("Gửi lệnh tới mpv thất bại: {e}")))?;
-        pipe.flush()
-            .map_err(|e| AppError::Mpv(format!("Flush lệnh tới mpv thất bại: {e}")))?;
-
-        Ok(())
+        Err(AppError::Mpv(format!(
+            "Không kết nối được IPC pipe của mpv sau nhiều lần thử: {last_err}"
+        )))
     }
 
     pub fn play_url(&mut self, url: &str) -> AppResult<()> {
