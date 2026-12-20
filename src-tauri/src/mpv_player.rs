@@ -82,8 +82,7 @@ impl MpvPlayer {
 
     fn send_command(&mut self, command: serde_json::Value) -> AppResult<()> {
         self.ensure_started()?;
-        let payload = format!("{command}
-");
+        let payload = format!("{command}\n");
 
         let mut pipe = OpenOptions::new()
             .write(true)
@@ -132,8 +131,7 @@ impl MpvPlayer {
         if let Some(mut child) = self.child.take() {
             info!("Đang tắt tiến trình mpv...");
             if let Ok(mut pipe) = OpenOptions::new().write(true).open(MPV_PIPE_NAME) {
-                let _ = pipe.write_all(b"{"command":["quit"]}
-");
+                let _ = pipe.write_all(b"{\"command\":[\"quit\"]}\n");
                 let _ = pipe.flush();
             }
             thread::sleep(Duration::from_millis(120));

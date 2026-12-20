@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub const MPV_PIPE_NAME: &str = r"\.\pipe\myvibe-mpv";
+pub const MPV_PIPE_NAME: &str = r"\\.\pipe\myvibe-mpv";
 
 /// Tìm tệp thực thi (yt-dlp.exe / mpv.exe) theo thứ tự ưu tiên:
 /// 1. `src-tauri/binaries/<name>` (khi chạy dev)
