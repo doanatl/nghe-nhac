@@ -8,57 +8,47 @@
   </head>
   <body>
     <div id="app">
-      <header class="topbar">
-        <div class="brand">
-          <span class="dot"></span>
-          <h1>MyVibe</h1>
-          <span class="badge">v1.9 · Rust + mpv</span>
-        </div>
-        <div id="status-bar" class="status-bar">Sẵn sàng</div>
-      </header>
+      <aside class="sidebar">
+        <div class="brand"><span class="dot"></span><h1>MyVibe</h1><span class="badge">v2.0</span></div>
 
-      <main class="layout">
-        <!-- Cột trái: Playlist -->
-        <aside class="panel sidebar">
-          <div class="panel-header">
-            <h2>Playlist</h2>
-          </div>
+        <nav class="tabs">
+          <button class="tab" data-tab="home">🏠 <span>Trang chủ</span><em>beta</em></button>
+          <button class="tab active" data-tab="search">🔍 <span>Tìm kiếm</span></button>
+          <button class="tab" data-tab="library">📚 <span>Thư viện</span></button>
+          <button class="tab" data-tab="foryou">✨ <span>Dành cho bạn</span></button>
+          <button class="tab" data-tab="local">💿 <span>Nhạc máy tính</span></button>
+          <button class="tab" data-tab="playlist">🎵 <span>Playlist đang chọn</span></button>
+          <button class="tab" data-tab="queue">☰ <span>Hàng đợi</span></button>
+        </nav>
+
+        <div class="divider"></div>
+        <div class="side-scroll">
+          <div class="panel-header"><h2>Danh sách phát</h2></div>
           <div class="create-row">
             <input id="new-playlist-input" type="text" placeholder="Tên playlist mới..." />
-            <button id="create-playlist-btn" class="btn primary">Tạo</button>
+            <button id="create-playlist-btn" class="btn primary">+</button>
           </div>
           <ul id="playlist-list" class="list"></ul>
 
-          <div class="divider"></div>
-          <div class="panel-header">
-            <h2>Nhạc offline</h2>
-          </div>
+          <div class="panel-header"><h2>Nhạc trong máy</h2></div>
           <div class="create-row">
             <input id="local-folder-input" type="text" placeholder="VD: D:\Music" />
             <button id="scan-local-btn" class="btn">Quét</button>
           </div>
-        </aside>
+        </div>
+      </aside>
 
-        <!-- Cột giữa: Tìm kiếm & Danh sách bài hát -->
-        <section class="panel content">
+      <main class="main">
+        <header class="topbar">
           <div class="search-bar">
-            <input
-              id="search-input"
-              type="text"
-              placeholder="Tìm bài hát trên YT Music..."
-            />
-            <button id="search-btn" class="btn primary">Tìm YT Music</button>
+            <input id="search-input" type="text" placeholder="Tìm bài hát, nghệ sĩ trên YT Music..." />
+            <button id="search-btn" class="btn primary">Tìm</button>
           </div>
+          <div id="status-bar" class="status-bar">Sẵn sàng</div>
+        </header>
 
-          <div class="tabs">
-            <button class="tab active" data-tab="search">Kết quả tìm kiếm</button>
-            <button class="tab" data-tab="local">Nhạc máy tính</button>
-            <button class="tab" data-tab="playlist">Playlist đang chọn</button>
-            <button class="tab" data-tab="home">Trang chủ YT (thử nghiệm)</button>
-            <button class="tab" data-tab="library">Thư viện</button>
-            <button class="tab" data-tab="foryou">Dành cho bạn</button>
-            <button class="tab" data-tab="queue">Hàng đợi (Queue)</button>
-          </div>
+        <section class="content">
+          <h2 id="view-title" class="view-title">Tìm kiếm</h2>
 
           <div id="library-panel" class="foryou-panel hidden">
             <div class="foryou-row">
@@ -95,7 +85,7 @@
           </div>
 
           <div id="track-list" class="track-list">
-            <div class="empty">Tìm kiếm bài hát trên YT Music hoặc quét thư mục nhạc offline để bắt đầu.</div>
+            <div class="empty">Tìm kiếm bài hát trên YT Music hoặc quét thư mục nhạc để bắt đầu.</div>
           </div>
         </section>
       </main>

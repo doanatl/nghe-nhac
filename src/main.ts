@@ -71,8 +71,16 @@ function formatDuration(secs: number | null): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+function markPlaying() {
+  const id = state.player?.current_track?.id;
+  document.querySelectorAll<HTMLElement>(".track-row").forEach((r) => {
+    r.classList.toggle("playing", !!id && r.dataset.id === id);
+  });
+}
+
 function renderPlayer() {
   updateFavBtn();
+  markPlaying();
   const p = state.player;
   const titleEl = $("np-title");
   const artistEl = $("np-artist");
@@ -288,6 +296,11 @@ function renderTracks() {
     };
     row.onmouseleave = () => window.clearTimeout(hoverTimer);
 
+    row.dataset.id = track.id;
+    if (state.player?.current_track?.id === track.id) row.classList.add("playing");
+    row.onclick = (e) => {
+      if (!(e.target as HTMLElement).closest(".track-actions")) playBtn.click();
+    };
     row.append(makeCover(track, "cover"), meta, actions);
     trackListEl.appendChild(row);
   });
@@ -359,6 +372,11 @@ function switchTab(tab: ActiveTab) {
   $("foryou-panel").classList.toggle("hidden", tab !== "foryou");
   $("library-panel").classList.toggle("hidden", tab !== "library");
   $("home-panel").classList.toggle("hidden", tab !== "home");
+  const titles: Record<string, string> = {
+    home: "Trang chủ", search: "Kết quả tìm kiếm", library: "Thư viện", foryou: "Dành cho bạn",
+    local: "Nhạc máy tính", playlist: "Playlist", queue: "Hàng đợi",
+  };
+  $("view-title").textContent = titles[tab] ?? "";
   document.querySelectorAll<HTMLButtonElement>(".tab").forEach((el) => {
     el.classList.toggle("active", el.dataset.tab === tab);
   });
