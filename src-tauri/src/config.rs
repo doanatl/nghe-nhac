@@ -42,3 +42,7 @@ pub fn resolve_db_path() -> PathBuf {
     let _ = std::fs::create_dir_all(&dir);
     dir.join("myvibe.db")
 }
+
+pub fn settings_path() -> PathBuf {
+    resolve_db_path().with_file_name("settings.json")
+}

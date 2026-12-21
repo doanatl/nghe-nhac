@@ -12,7 +12,7 @@
         <div class="brand">
           <span class="dot"></span>
           <h1>MyVibe</h1>
-          <span class="badge">v1.6 · Rust + mpv</span>
+          <span class="badge">v1.9 · Rust + mpv</span>
         </div>
         <div id="status-bar" class="status-bar">Sẵn sàng</div>
       </header>
@@ -54,7 +54,44 @@
             <button class="tab active" data-tab="search">Kết quả tìm kiếm</button>
             <button class="tab" data-tab="local">Nhạc máy tính</button>
             <button class="tab" data-tab="playlist">Playlist đang chọn</button>
+            <button class="tab" data-tab="home">Trang chủ YT (thử nghiệm)</button>
+            <button class="tab" data-tab="library">Thư viện</button>
+            <button class="tab" data-tab="foryou">Dành cho bạn</button>
             <button class="tab" data-tab="queue">Hàng đợi (Queue)</button>
+          </div>
+
+          <div id="library-panel" class="foryou-panel hidden">
+            <div class="foryou-row">
+              <button class="btn" data-lib="favorites">♥ Yêu thích</button>
+              <button class="btn" data-lib="most_played">🔥 Nghe nhiều nhất</button>
+              <button class="btn" data-lib="recent">🕘 Vừa nghe</button>
+            </div>
+          </div>
+          <div id="home-panel" class="foryou-panel hidden">
+            <div class="foryou-row"><button id="home-load-btn" class="btn primary">Tải trang chủ YouTube Music</button></div>
+            <div id="home-chips" class="foryou-row"></div>
+          </div>
+          <div id="foryou-panel" class="foryou-panel hidden">
+            <div class="foryou-row">
+              <button class="btn" data-feed="liked">♥ Bài đã thích</button>
+              <button class="btn" data-feed="watch_later">⏱ Xem sau</button>
+              <button class="btn" data-feed="radio">📻 Gợi ý theo bài đang nghe</button>
+            </div>
+            <div class="foryou-row">
+              <label>Đăng nhập YouTube:
+                <select id="cookie-kind">
+                  <option value="none">Không</option>
+                  <option value="chrome">Dùng cookie Chrome (có thể lỗi)</option>
+                  <option value="firefox">Dùng cookie Firefox</option>
+                  <option value="file">File cookies.txt</option>
+                </select>
+              </label>
+              <input id="cookie-file" type="text" placeholder="Đường dẫn cookies.txt (nếu chọn file)" />
+              <label><input id="autoplay-toggle" type="checkbox" /> Tự phát bài gợi ý khi hết hàng đợi</label>
+              <button id="save-settings-btn" class="btn primary">Lưu</button>
+              <button id="open-login-btn" class="btn">Mở YouTube Music để đăng nhập</button>
+              <button id="check-login-btn" class="btn">Kiểm tra đăng nhập</button>
+            </div>
           </div>
 
           <div id="track-list" class="track-list">
@@ -84,6 +121,7 @@
           <button id="btn-play-pause" class="btn primary icon play" title="Phát / Tạm dừng">▶</button>
           <button id="btn-next" class="btn icon" title="Bài tiếp (Skip)">⏭</button>
           <button id="btn-loop" class="btn icon" title="Lặp lại">↻</button>
+          <button id="btn-fav" class="btn icon" title="Yêu thích">♡</button>
         </div>
 
         <div class="volume-box">

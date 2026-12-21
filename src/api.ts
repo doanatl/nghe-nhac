@@ -17,6 +17,18 @@ export const api = {
   addToQueue: (track: Track) =>
     invoke<PlayerStatus>("add_to_queue", { track }),
 
+  getSettings: () => invoke<AppSettings>("get_settings"),
+  saveSettings: (settings: AppSettings) => invoke<AppSettings>("save_app_settings", { settings }),
+  getFeed: (kind: string, seedId?: string) => invoke<Track[]>("get_feed", { kind, seedId }),
+
+  openLoginPage: (browser: string) => invoke<void>("open_login_page", { browser }),
+  checkLogin: () => invoke<string>("check_login"),
+
+  getLibrary: (kind: string) => invoke<Track[]>("get_library", { kind }),
+  toggleFavorite: (track: Track) => invoke<boolean>("toggle_favorite", { track }),
+  getFavoriteIds: () => invoke<string[]>("get_favorite_ids"),
+  getHome: () => invoke<{ title: string; tracks: Track[] }[]>("get_home"),
+
   seek: (positionSecs: number) => invoke<PlayerStatus>("seek", { positionSecs }),
 
   prefetchTrack: (track: Track) => invoke<void>("prefetch_track", { track }),
@@ -52,3 +64,9 @@ export const api = {
   removeTrackFromPlaylist: (playlistId: string, trackId: string) =>
     invoke<void>("remove_track_from_playlist", { playlistId, trackId }),
 };
+
+export interface AppSettings {
+  cookie_kind: string;
+  cookie_value: string;
+  autoplay: boolean;
+}

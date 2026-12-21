@@ -35,11 +35,16 @@ export interface AppErrorPayload {
   message: string;
 }
 
-export type ActiveTab = "search" | "local" | "playlist" | "queue";
+export type ActiveTab = "search" | "local" | "playlist" | "queue" | "foryou" | "library" | "home";
 
 export const state = {
   activeTab: "search" as ActiveTab,
   searchResults: [] as Track[],
+  feedTracks: [] as Track[],
+  libTracks: [] as Track[],
+  homeTracks: [] as Track[],
+  homeSections: [] as { title: string; tracks: Track[] }[],
+  favIds: new Set<string>(),
   localTracks: [] as Track[],
   playlists: [] as Playlist[],
   selectedPlaylistId: null as string | null,

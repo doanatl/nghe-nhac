@@ -379,3 +379,8 @@ input[type="text"]:focus {
 .seek-row input[type="range"] {
   flex: 1;
 }
+
+.hidden { display: none !important; }
+.foryou-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+.foryou-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.foryou-row input[type="text"] { flex: 1; min-width: 180px; }

@@ -72,6 +72,7 @@ function formatDuration(secs: number | null): string {
 }
 
 function renderPlayer() {
+  updateFavBtn();
   const p = state.player;
   const titleEl = $("np-title");
   const artistEl = $("np-artist");
@@ -156,6 +157,12 @@ function getVisibleTracks(): Track[] {
       return state.localTracks;
     case "queue":
       return state.queue;
+    case "foryou":
+      return state.feedTracks;
+    case "library":
+      return state.libTracks;
+    case "home":
+      return state.homeTracks;
     case "playlist": {
       const pl = state.playlists.find((p) => p.id === state.selectedPlaylistId);
       return pl ? pl.tracks : [];
@@ -210,6 +217,19 @@ function renderTracks() {
       }
     };
     actions.appendChild(playBtn);
+
+    const favBtn = document.createElement("button");
+    favBtn.className = "btn";
+    favBtn.title = "Yêu thích";
+    favBtn.textContent = state.favIds.has(track.id) ? "♥" : "♡";
+    favBtn.onclick = async () => {
+      try {
+        favBtn.textContent = (await toggleFav(track)) ? "♥" : "♡";
+      } catch (err) {
+        showError(err);
+      }
+    };
+    actions.appendChild(favBtn);
 
     if (state.activeTab !== "queue") {
       const qBtn = document.createElement("button");
@@ -273,8 +293,72 @@ function renderTracks() {
   });
 }
 
+async function loadFeed(kind: string) {
+  const cur = state.player?.current_track;
+  setStatus("Đang tải danh sách từ YouTube...");
+  try {
+    state.feedTracks = await api.getFeed(kind, cur?.source === "ytmusic" ? cur.id : undefined);
+    renderTracks();
+    setStatus(`Đã tải ${state.feedTracks.length} bài`);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+let libKind = "favorites";
+
+function updateFavBtn() {
+  const id = state.player?.current_track?.id;
+  $("btn-fav").textContent = id && state.favIds.has(id) ? "♥" : "♡";
+}
+
+async function toggleFav(track: Track): Promise<boolean> {
+  const on = await api.toggleFavorite(track);
+  if (on) state.favIds.add(track.id);
+  else state.favIds.delete(track.id);
+  updateFavBtn();
+  if (state.activeTab === "library" && libKind === "favorites") await loadLibrary("favorites");
+  return on;
+}
+
+async function loadLibrary(kind: string) {
+  libKind = kind;
+  try {
+    state.libTracks = await api.getLibrary(kind);
+    renderTracks();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function loadHome() {
+  setStatus("Đang tải trang chủ YouTube Music (thử nghiệm)...");
+  try {
+    state.homeSections = await api.getHome();
+    const chips = $("home-chips");
+    chips.replaceChildren();
+    state.homeSections.forEach((sec, i) => {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = sec.title;
+      b.onclick = () => {
+        state.homeTracks = sec.tracks;
+        renderTracks();
+      };
+      chips.appendChild(b);
+      if (i === 0) b.click();
+    });
+    setStatus(`Đã tải ${state.homeSections.length} mục gợi ý`);
+  } catch (err) {
+    showError(err);
+  }
+}
+
 function switchTab(tab: ActiveTab) {
   state.activeTab = tab;
+  $("foryou-panel").classList.toggle("hidden", tab !== "foryou");
+  $("library-panel").classList.toggle("hidden", tab !== "library");
+  $("home-panel").classList.toggle("hidden", tab !== "home");
   document.querySelectorAll<HTMLButtonElement>(".tab").forEach((el) => {
     el.classList.toggle("active", el.dataset.tab === tab);
   });
@@ -420,6 +504,68 @@ async function init() {
   } catch (err) {
     showError(err);
   }
+  document.querySelectorAll<HTMLButtonElement>("[data-feed]").forEach((b) => {
+    b.onclick = () => loadFeed(b.dataset.feed!);
+  });
+  const ck = $<HTMLSelectElement>("cookie-kind");
+  const cf = $<HTMLInputElement>("cookie-file");
+  const ap = $<HTMLInputElement>("autoplay-toggle");
+  try {
+    const st = await api.getSettings();
+    ck.value = st.cookie_kind;
+    cf.value = st.cookie_value;
+    ap.checked = st.autoplay;
+  } catch (err) {
+    showError(err);
+  }
+  $("save-settings-btn").onclick = async () => {
+    try {
+      await api.saveSettings({ cookie_kind: ck.value, cookie_value: cf.value, autoplay: ap.checked });
+      setStatus("Đã lưu cài đặt");
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const currentSettings = () => ({ cookie_kind: ck.value, cookie_value: cf.value, autoplay: ap.checked });
+  $("open-login-btn").onclick = async () => {
+    try {
+      await api.openLoginPage(ck.value === "firefox" ? "firefox" : "chrome");
+      setStatus("Hãy đăng nhập trong trình duyệt, đóng hẳn trình duyệt rồi bấm Kiểm tra đăng nhập");
+    } catch (err) {
+      showError(err);
+    }
+  };
+  $("check-login-btn").onclick = async () => {
+    setStatus("Đang kiểm tra đăng nhập...");
+    try {
+      await api.saveSettings(currentSettings());
+      setStatus(await api.checkLogin());
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  document.querySelectorAll<HTMLButtonElement>("[data-lib]").forEach((b) => {
+    b.onclick = () => loadLibrary(b.dataset.lib!);
+  });
+  $("home-load-btn").onclick = () => loadHome();
+  $("btn-fav").onclick = async () => {
+    const t = state.player?.current_track;
+    if (!t) return;
+    try {
+      await toggleFav(t);
+    } catch (err) {
+      showError(err);
+    }
+  };
+  try {
+    state.favIds = new Set(await api.getFavoriteIds());
+    updateFavBtn();
+  } catch (err) {
+    showError(err);
+  }
+
   const seekSlider = $<HTMLInputElement>("seek-slider");
   seekSlider.addEventListener("pointerdown", () => (seeking = true));
   seekSlider.addEventListener("input", () => {

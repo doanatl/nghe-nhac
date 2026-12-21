@@ -3,6 +3,7 @@ mod config;
 mod db;
 mod error;
 mod local_scanner;
+mod home;
 mod media;
 mod models;
 mod mpv_player;
@@ -50,6 +51,7 @@ pub fn run() {
     info!(?db_path, "Mở cơ sở dữ liệu SQLite");
     let database = Database::open(&db_path).expect("Không thể khởi tạo cơ sở dữ liệu SQLite");
 
+    commands::init_settings();
     let (eof_tx, eof_rx) = std::sync::mpsc::channel::<()>();
     let app_state = AppState {
         player: Mutex::new(MpvPlayer::new(eof_tx)),
@@ -139,6 +141,15 @@ pub fn run() {
             commands::search_ytmusic,
             commands::scan_local_folder,
             commands::seek,
+            commands::get_settings,
+            commands::save_app_settings,
+            commands::get_feed,
+            commands::get_library,
+            commands::toggle_favorite,
+            commands::get_favorite_ids,
+            commands::get_home,
+            commands::open_login_page,
+            commands::check_login,
             commands::prefetch_track,
             commands::play_track_now,
             commands::play_tracks_queue,

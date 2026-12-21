@@ -40,9 +40,72 @@ impl Database {
                 PRIMARY KEY (playlist_id, track_id),
                 FOREIGN KEY (playlist_id) REFERENCES playlists(id) ON DELETE CASCADE
             );
+            CREATE TABLE IF NOT EXISTS plays (
+                track_id TEXT PRIMARY KEY,
+                play_count INTEGER NOT NULL DEFAULT 0,
+                last_played INTEGER NOT NULL DEFAULT 0,
+                track_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS favorites (
+                track_id TEXT PRIMARY KEY,
+                added_at INTEGER NOT NULL DEFAULT 0,
+                track_json TEXT NOT NULL
+            );
             ",
         )?;
         Ok(())
+    }
+
+    pub fn record_play(&self, t: &Track) -> AppResult<()> {
+        let j = serde_json::to_string(t).unwrap_or_default();
+        self.conn.execute(
+            "INSERT INTO plays(track_id, play_count, last_played, track_json)
+             VALUES(?1, 1, strftime('%s','now'), ?2)
+             ON CONFLICT(track_id) DO UPDATE SET play_count = play_count + 1,
+               last_played = strftime('%s','now'), track_json = ?2",
+            params![t.id, j],
+        )?;
+        Ok(())
+    }
+
+    fn query_tracks(&self, sql: &str, limit: i64) -> AppResult<Vec<Track>> {
+        let mut st = self.conn.prepare(sql)?;
+        let rows = st.query_map(params![limit], |r| r.get::<_, String>(0))?;
+        let mut v = Vec::new();
+        for j in rows.flatten() {
+            if let Ok(t) = serde_json::from_str::<Track>(&j) {
+                v.push(t);
+            }
+        }
+        Ok(v)
+    }
+
+    pub fn list_recent(&self) -> AppResult<Vec<Track>> {
+        self.query_tracks("SELECT track_json FROM plays ORDER BY last_played DESC LIMIT ?1", 50)
+    }
+    pub fn list_most_played(&self) -> AppResult<Vec<Track>> {
+        self.query_tracks("SELECT track_json FROM plays ORDER BY play_count DESC, last_played DESC LIMIT ?1", 50)
+    }
+    pub fn list_favorites(&self) -> AppResult<Vec<Track>> {
+        self.query_tracks("SELECT track_json FROM favorites ORDER BY added_at DESC, rowid DESC LIMIT ?1", 2000)
+    }
+    pub fn favorite_ids(&self) -> AppResult<Vec<String>> {
+        let mut st = self.conn.prepare("SELECT track_id FROM favorites")?;
+        let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+        Ok(rows.flatten().collect())
+    }
+    /// true = vừa thêm vào yêu thích, false = vừa bỏ
+    pub fn toggle_favorite(&self, t: &Track) -> AppResult<bool> {
+        let n = self.conn.execute("DELETE FROM favorites WHERE track_id = ?1", params![t.id])?;
+        if n > 0 {
+            return Ok(false);
+        }
+        let j = serde_json::to_string(t).unwrap_or_default();
+        self.conn.execute(
+            "INSERT INTO favorites(track_id, added_at, track_json) VALUES(?1, strftime('%s','now'), ?2)",
+            params![t.id, j],
+        )?;
+        Ok(true)
     }
 
     pub fn list_playlists(&self) -> AppResult<Vec<Playlist>> {
