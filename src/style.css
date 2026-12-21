@@ -366,3 +366,16 @@ input[type="text"]:focus {
 .np-text {
   min-width: 0;
 }
+
+/* Thanh tua thời gian */
+.seek-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.seek-row input[type="range"] {
+  flex: 1;
+}

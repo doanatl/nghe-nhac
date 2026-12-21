@@ -39,6 +39,8 @@ fn build_status(state: &AppState) -> AppResult<PlayerStatus> {
         queue_len: queue.len(),
         shuffle: queue.shuffle(),
         loop_mode: queue.loop_mode(),
+        position_secs: crate::mpv_player::position_secs(),
+        duration_secs: crate::mpv_player::duration_secs(),
     })
 }
 
@@ -79,6 +81,7 @@ pub fn advance_next(state: &AppState, restore: bool) -> AppResult<()> {
         None => {
             lk(&state.player)?.stop()?;
             *lk(&state.is_playing)? = false;
+            crate::media::set_playing(false);
         }
     }
     Ok(())
@@ -106,6 +109,8 @@ fn play_resolved_track(state: &AppState, track: &Track) -> AppResult<()> {
         .map_err(|_| AppError::InvalidState("Khóa trạng thái phát bị lỗi".into()))?;
     *is_playing = true;
     drop(is_playing);
+    crate::media::set_track(track);
+    crate::media::set_playing(true);
 
     // Tải trước link bài kế tiếp ở luồng riêng để chuyển bài gần như tức thì
     if let Ok(q) = state.queue.lock() {
@@ -216,6 +221,7 @@ pub fn toggle_pause(state: State<'_, AppState>) -> AppResult<PlayerStatus> {
         .map_err(|_| AppError::InvalidState("Khóa player bị lỗi".into()))?;
     player.set_paused(!next_playing)?;
     drop(player);
+    crate::media::set_playing(next_playing);
 
     build_status(&state)
 }
@@ -229,20 +235,31 @@ pub async fn next_track(app: AppHandle) -> AppResult<PlayerStatus> {
     .await
 }
 
+pub fn go_prev(state: &AppState) -> AppResult<()> {
+    let old_idx = lk(&state.queue)?.current_index();
+    let prev = lk(&state.queue)?.prev();
+    if let Some(track) = prev {
+        if let Err(e) = play_resolved_track(state, &track) {
+            lk(&state.queue)?.set_index(old_idx);
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn prev_track(app: AppHandle) -> AppResult<PlayerStatus> {
     run_blocking(app, |state| {
-        let old_idx = lk(&state.queue)?.current_index();
-        let prev = lk(&state.queue)?.prev();
-        if let Some(track) = prev {
-            if let Err(e) = play_resolved_track(state, &track) {
-                lk(&state.queue)?.set_index(old_idx);
-                return Err(e);
-            }
-        }
+        go_prev(state)?;
         build_status(state)
     })
     .await
+}
+
+#[tauri::command]
+pub fn seek(state: State<'_, AppState>, position_secs: f64) -> AppResult<PlayerStatus> {
+    lk(&state.player)?.seek(position_secs.max(0.0))?;
+    build_status(&state)
 }
 
 #[tauri::command]

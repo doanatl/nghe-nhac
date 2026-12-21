@@ -1,5 +1,6 @@
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Write};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -25,6 +26,27 @@ pub struct MpvPlayer {
 }
 
 /// Luồng đọc sự kiện từ mpv; gửi tín hiệu khi 1 bài phát hết (end-file / eof)
+static POS_MS: AtomicU64 = AtomicU64::new(0);
+static DUR_MS: AtomicU64 = AtomicU64::new(0);
+
+pub fn position_secs() -> f64 {
+    POS_MS.load(Ordering::Relaxed) as f64 / 1000.0
+}
+pub fn duration_secs() -> f64 {
+    DUR_MS.load(Ordering::Relaxed) as f64 / 1000.0
+}
+fn reset_progress() {
+    POS_MS.store(0, Ordering::Relaxed);
+    DUR_MS.store(0, Ordering::Relaxed);
+}
+/// Lấy số trong `"data":123.4}`; null/thiếu -> None
+fn parse_data(line: &str) -> Option<f64> {
+    let i = line.find("\"data\":")? + 7;
+    let rest = &line[i..];
+    let end = rest.find(|c| c == ',' || c == '}').unwrap_or(rest.len());
+    rest[..end].trim().parse::<f64>().ok()
+}
+
 fn spawn_event_reader(tx: Sender<()>) {
     thread::spawn(move || {
         let mut file = None;
@@ -36,8 +58,22 @@ fn spawn_event_reader(tx: Sender<()>) {
             thread::sleep(Duration::from_millis(50));
         }
         let Some(f) = file else { return };
+        if let Ok(mut w) = f.try_clone() {
+            let _ = w.write_all(
+                b"{\"command\":[\"observe_property\",1,\"time-pos\"]}\n{\"command\":[\"observe_property\",2,\"duration\"]}\n",
+            );
+        }
         for line in BufReader::new(f).lines() {
             let Ok(line) = line else { break };
+            if line.contains("\"event\":\"property-change\"") {
+                let ms = (parse_data(&line).unwrap_or(0.0) * 1000.0) as u64;
+                if line.contains("\"name\":\"time-pos\"") {
+                    POS_MS.store(ms, Ordering::Relaxed);
+                } else if line.contains("\"name\":\"duration\"") {
+                    DUR_MS.store(ms, Ordering::Relaxed);
+                }
+                continue;
+            }
             if line.contains("\"event\":\"end-file\"") && line.contains("\"reason\":\"eof\"") {
                 let _ = tx.send(());
             }
@@ -136,8 +172,13 @@ impl MpvPlayer {
     }
 
     pub fn play_url(&mut self, url: &str) -> AppResult<()> {
+        reset_progress();
         self.send_command(json!({ "command": ["loadfile", url, "replace"] }))?;
         self.set_paused(false)
+    }
+
+    pub fn seek(&mut self, secs: f64) -> AppResult<()> {
+        self.send_command(json!({ "command": ["seek", secs, "absolute"] }))
     }
 
     pub fn set_paused(&mut self, paused: bool) -> AppResult<()> {

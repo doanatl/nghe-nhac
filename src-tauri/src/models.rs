@@ -42,4 +42,6 @@ pub struct PlayerStatus {
     pub queue_len: usize,
     pub shuffle: bool,
     pub loop_mode: LoopMode,
+    pub position_secs: f64,
+    pub duration_secs: f64,
 }

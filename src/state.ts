@@ -26,6 +26,8 @@ export interface PlayerStatus {
   queue_len: number;
   shuffle: boolean;
   loop_mode: LoopMode;
+  position_secs: number;
+  duration_secs: number;
 }
 
 export interface AppErrorPayload {

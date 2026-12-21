@@ -49,6 +49,21 @@ function makeCover(t: Track | null, cls: string): HTMLElement {
   return ph;
 }
 
+function fmtTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+let seeking = false;
+function updateSeekUi(p: { position_secs: number; duration_secs: number }) {
+  if (seeking) return;
+  const slider = $<HTMLInputElement>("seek-slider");
+  slider.max = String(Math.max(0, Math.floor(p.duration_secs)));
+  slider.value = String(Math.floor(p.position_secs));
+  $("time-cur").textContent = fmtTime(p.position_secs);
+  $("time-dur").textContent = fmtTime(p.duration_secs);
+}
+
 function formatDuration(secs: number | null): string {
   if (!secs || secs <= 0) return "--:--";
   const m = Math.floor(secs / 60);
@@ -405,11 +420,27 @@ async function init() {
   } catch (err) {
     showError(err);
   }
+  const seekSlider = $<HTMLInputElement>("seek-slider");
+  seekSlider.addEventListener("pointerdown", () => (seeking = true));
+  seekSlider.addEventListener("input", () => {
+    $("time-cur").textContent = fmtTime(Number(seekSlider.value));
+  });
+  seekSlider.addEventListener("change", async () => {
+    try {
+      state.player = await api.seek(Number(seekSlider.value));
+    } catch (err) {
+      showError(err);
+    } finally {
+      seeking = false;
+    }
+  });
+
   // Đồng bộ UI khi backend tự chuyển bài lúc hết bài
   window.setInterval(async () => {
     try {
       const p = await api.getPlayerStatus();
       const o = state.player;
+      updateSeekUi(p);
       if (
         !o ||
         o.current_track?.id !== p.current_track?.id ||
@@ -425,7 +456,7 @@ async function init() {
     } catch {
       /* bỏ qua lỗi poll */
     }
-  }, 1500);
+  }, 1000);
 }
 
 init();

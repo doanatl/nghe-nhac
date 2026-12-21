@@ -3,6 +3,7 @@ mod config;
 mod db;
 mod error;
 mod local_scanner;
+mod media;
 mod models;
 mod mpv_player;
 mod queue;
@@ -71,6 +72,27 @@ pub fn run() {
                 }
             });
 
+            // Media controls của Windows (taskbar / phím media): nút bấm -> hành động
+            let (btn_tx, btn_rx) = std::sync::mpsc::channel::<media::Button>();
+            media::init(btn_tx);
+            let mh = app.handle().clone();
+            std::thread::spawn(move || {
+                for b in btn_rx {
+                    let state = mh.state::<AppState>();
+                    let playing = state.is_playing.lock().map(|g| *g).unwrap_or(false);
+                    let r = match b {
+                        media::Button::Play if !playing => commands::toggle_pause(state.clone()).map(|_| ()),
+                        media::Button::Pause if playing => commands::toggle_pause(state.clone()).map(|_| ()),
+                        media::Button::Next => commands::advance_next(&state, true),
+                        media::Button::Previous => commands::go_prev(&state),
+                        _ => Ok(()),
+                    };
+                    if let Err(e) = r {
+                        warn!(error = %e, "Lỗi từ nút media");
+                    }
+                }
+            });
+
             // Tự chuyển bài khi mpv báo phát hết bài
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -116,6 +138,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::search_ytmusic,
             commands::scan_local_folder,
+            commands::seek,
             commands::prefetch_track,
             commands::play_track_now,
             commands::play_tracks_queue,

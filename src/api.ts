@@ -17,6 +17,8 @@ export const api = {
   addToQueue: (track: Track) =>
     invoke<PlayerStatus>("add_to_queue", { track }),
 
+  seek: (positionSecs: number) => invoke<PlayerStatus>("seek", { positionSecs }),
+
   prefetchTrack: (track: Track) => invoke<void>("prefetch_track", { track }),
 
   getQueue: () => invoke<Track[]>("get_queue"),

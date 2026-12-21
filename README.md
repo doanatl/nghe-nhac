@@ -1,4 +1,4 @@
-# MyVibe v1.5 — Full Project Package (Windows · Tauri v2 + Rust + mpv + yt-dlp)
+# MyVibe v1.6 — Full Project Package (Windows · Tauri v2 + Rust + mpv + yt-dlp)
 
 Trọn bộ mã nguồn **MyVibe** đã chia module rõ ràng (Backend Rust + Frontend TypeScript).
 

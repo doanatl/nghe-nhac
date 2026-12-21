@@ -12,7 +12,7 @@
         <div class="brand">
           <span class="dot"></span>
           <h1>MyVibe</h1>
-          <span class="badge">v1.5 · Rust + mpv</span>
+          <span class="badge">v1.6 · Rust + mpv</span>
         </div>
         <div id="status-bar" class="status-bar">Sẵn sàng</div>
       </header>
@@ -65,6 +65,11 @@
 
       <!-- Thanh điều khiển phát nhạc -->
       <footer class="player-bar">
+        <div class="seek-row">
+          <span id="time-cur">0:00</span>
+          <input id="seek-slider" type="range" min="0" max="0" step="1" value="0" />
+          <span id="time-dur">0:00</span>
+        </div>
         <div class="now-playing">
           <div id="np-cover" class="np-cover-host"></div>
           <div class="np-text">
