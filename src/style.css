@@ -342,3 +342,27 @@ input[type="text"]:focus {
 .hidden {
   display: none;
 }
+
+/* Ảnh bìa */
+.cover {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #1c1c28;
+}
+.cover-ph {
+  display: grid;
+  place-items: center;
+  color: #6b5a99;
+  font-size: 20px;
+}
+.now-playing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.np-text {
+  min-width: 0;
+}

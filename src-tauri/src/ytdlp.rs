@@ -1,4 +1,7 @@
+use std::collections::HashMap;
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -109,6 +112,7 @@ pub fn get_audio_stream_url(video_url: &str) -> AppResult<String> {
             "--no-playlist",
             "--no-warnings",
             "-g",
+            "--",
             video_url,
         ])
         .output()
@@ -134,5 +138,27 @@ pub fn get_audio_stream_url(video_url: &str) -> AppResult<String> {
         return Err(AppError::YtDlp("yt-dlp trả về link stream rỗng".into()));
     }
 
+    Ok(url)
+}
+
+static URL_CACHE: OnceLock<Mutex<HashMap<String, (String, Instant)>>> = OnceLock::new();
+
+/// Như `get_audio_stream_url` nhưng nhớ link 4 giờ (link YouTube hết hạn sau ~6 giờ)
+pub fn get_audio_stream_url_cached(video_url: &str) -> AppResult<String> {
+    let cache = URL_CACHE.get_or_init(Default::default);
+    if let Ok(m) = cache.lock() {
+        if let Some((u, t)) = m.get(video_url) {
+            if t.elapsed() < Duration::from_secs(4 * 3600) {
+                return Ok(u.clone());
+            }
+        }
+    }
+    let url = get_audio_stream_url(video_url)?; // không giữ lock khi chạy yt-dlp
+    if let Ok(mut m) = cache.lock() {
+        if m.len() > 64 {
+            m.clear();
+        }
+        m.insert(video_url.to_string(), (url.clone(), Instant::now()));
+    }
     Ok(url)
 }

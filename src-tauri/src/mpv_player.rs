@@ -1,5 +1,6 @@
 use std::fs::OpenOptions;
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
+use std::sync::mpsc::Sender;
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::Duration;
@@ -20,13 +21,36 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 pub struct MpvPlayer {
     child: Option<Child>,
     volume: u8,
+    eof_tx: Sender<()>,
+}
+
+/// Luồng đọc sự kiện từ mpv; gửi tín hiệu khi 1 bài phát hết (end-file / eof)
+fn spawn_event_reader(tx: Sender<()>) {
+    thread::spawn(move || {
+        let mut file = None;
+        for _ in 0..60 {
+            if let Ok(f) = OpenOptions::new().read(true).write(true).open(MPV_PIPE_NAME) {
+                file = Some(f);
+                break;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        let Some(f) = file else { return };
+        for line in BufReader::new(f).lines() {
+            let Ok(line) = line else { break };
+            if line.contains("\"event\":\"end-file\"") && line.contains("\"reason\":\"eof\"") {
+                let _ = tx.send(());
+            }
+        }
+    });
 }
 
 impl MpvPlayer {
-    pub fn new() -> Self {
+    pub fn new(eof_tx: Sender<()>) -> Self {
         Self {
             child: None,
             volume: 80,
+            eof_tx,
         }
     }
 
@@ -54,6 +78,8 @@ impl MpvPlayer {
             "--no-video",
             "--no-terminal",
             "--force-window=no",
+            "--ytdl=no",
+            "--audio-display=no",
             &format!("--volume={}", self.volume),
             &format!("--input-ipc-server={MPV_PIPE_NAME}"),
         ])
@@ -71,6 +97,7 @@ impl MpvPlayer {
 
         // Chờ một chút để mpv khởi tạo pipe, tránh mở rồi đóng gấp ngay lập tức gây lỗi 231
         thread::sleep(Duration::from_millis(250));
+        spawn_event_reader(self.eof_tx.clone());
         Ok(())
     }
 

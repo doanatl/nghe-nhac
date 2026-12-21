@@ -1,10 +1,11 @@
+use std::collections::hash_map::DefaultHasher;
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::path::Path;
 
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::probe::Probe;
 use lofty::tag::Accessor;
-use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::models::{Track, TrackSource};
@@ -30,6 +31,10 @@ fn collect_recursive(dir: &Path, out: &mut Vec<Track>) -> AppResult<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
+        // Bỏ qua symlink/junction để tránh đệ quy vô hạn
+        if entry.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
+            continue;
+        }
         if path.is_dir() {
             let _ = collect_recursive(&path, out);
             continue;
@@ -72,7 +77,12 @@ fn collect_recursive(dir: &Path, out: &mut Vec<Track>) -> AppResult<()> {
         }
 
         out.push(Track {
-            id: Uuid::new_v4().to_string(),
+            id: {
+                // ID ổn định theo đường dẫn: quét nhiều lần không bị trùng trong playlist
+                let mut h = DefaultHasher::new();
+                path.to_string_lossy().hash(&mut h);
+                format!("local-{:016x}", h.finish())
+            },
             title,
             artist,
             duration_secs,

@@ -16,7 +16,7 @@ impl PlayQueue {
             current_index: None,
             shuffle: false,
             loop_mode: LoopMode::None,
-            shuffle_seed: 0x9E37_79B9_7F4A_7C15,
+            shuffle_seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0x9E37_79B9_7F4A_7C15) | 1,
         }
     }
 
@@ -32,10 +32,12 @@ impl PlayQueue {
     }
 
     pub fn push(&mut self, track: Track) {
+        // Không tự đặt current_index: hàng đợi rỗng + thêm bài chưa có nghĩa là đang phát.
         self.tracks.push(track);
-        if self.current_index.is_none() {
-            self.current_index = Some(0);
-        }
+    }
+
+    pub fn set_index(&mut self, idx: Option<usize>) {
+        self.current_index = idx.filter(|i| *i < self.tracks.len());
     }
 
     pub fn list(&self) -> Vec<Track> {
@@ -82,7 +84,10 @@ impl PlayQueue {
             return None;
         }
 
-        let current = self.current_index.unwrap_or(0);
+        let Some(current) = self.current_index else {
+            self.current_index = Some(0);
+            return self.tracks.first().cloned();
+        };
         let next_idx = if self.loop_mode == LoopMode::One {
             current
         } else if self.shuffle && len > 1 {
@@ -106,6 +111,21 @@ impl PlayQueue {
 
         self.current_index = Some(next_idx);
         self.tracks.get(next_idx).cloned()
+    }
+
+    /// Bài sẽ phát kế tiếp nếu đoán được (không shuffle, không lặp 1 bài) để tải link trước
+    pub fn peek_next(&self) -> Option<Track> {
+        if self.shuffle || self.loop_mode == LoopMode::One || self.tracks.is_empty() {
+            return None;
+        }
+        let cur = self.current_index?;
+        if cur + 1 < self.tracks.len() {
+            self.tracks.get(cur + 1).cloned()
+        } else if self.loop_mode == LoopMode::All {
+            self.tracks.first().cloned()
+        } else {
+            None
+        }
     }
 
     pub fn prev(&mut self) -> Option<Track> {

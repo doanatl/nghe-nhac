@@ -27,6 +27,28 @@ function showError(err: unknown) {
   toastTimer = window.setTimeout(() => errorToast.classList.add("hidden"), 5000);
 }
 
+function thumbUrl(t: Track): string | null {
+  if (t.source === "ytmusic") return `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg`;
+  return t.thumbnail;
+}
+
+function makeCover(t: Track | null, cls: string): HTMLElement {
+  const url = t ? thumbUrl(t) : null;
+  if (url) {
+    const img = document.createElement("img");
+    img.className = cls;
+    img.src = url;
+    img.loading = "lazy";
+    img.alt = "";
+    img.onerror = () => img.replaceWith(makeCover(null, cls));
+    return img;
+  }
+  const ph = document.createElement("div");
+  ph.className = `${cls} cover-ph`;
+  ph.textContent = "♪";
+  return ph;
+}
+
 function formatDuration(secs: number | null): string {
   if (!secs || secs <= 0) return "--:--";
   const m = Math.floor(secs / 60);
@@ -43,6 +65,9 @@ function renderPlayer() {
   const loopBtn = $("btn-loop");
   const volSlider = $<HTMLInputElement>("volume-slider");
   const volVal = $("volume-val");
+
+  const coverHost = $("np-cover");
+  coverHost.replaceChildren(makeCover(p?.current_track ?? null, "cover"));
 
   if (!p || !p.current_track) {
     titleEl.textContent = "Chưa phát bài nào";
@@ -160,10 +185,8 @@ function renderTracks() {
     playBtn.onclick = async () => {
       try {
         setStatus(`Đang nạp: ${track.title}...`);
-        state.player =
-          state.activeTab === "playlist" || state.activeTab === "local"
-            ? await api.playTracksQueue(tracks, idx)
-            : await api.playTrackNow(track);
+        // Luôn nạp cả danh sách hiện thấy làm hàng đợi, bắt đầu từ bài được bấm
+        state.player = await api.playTracksQueue(tracks, idx);
         state.queue = await api.getQueue();
         renderPlayer();
         setStatus(`Đang phát: ${track.title}`);
@@ -223,7 +246,14 @@ function renderTracks() {
       actions.appendChild(rmBtn);
     }
 
-    row.append(meta, actions);
+    let hoverTimer: number | undefined;
+    row.onmouseenter = () => {
+      if (track.source !== "ytmusic") return;
+      hoverTimer = window.setTimeout(() => api.prefetchTrack(track).catch(() => {}), 250);
+    };
+    row.onmouseleave = () => window.clearTimeout(hoverTimer);
+
+    row.append(makeCover(track, "cover"), meta, actions);
     trackListEl.appendChild(row);
   });
 }
@@ -352,14 +382,18 @@ function bindEvents() {
   };
 
   const volSlider = $<HTMLInputElement>("volume-slider");
-  volSlider.addEventListener("input", async () => {
+  let volTimer: number | undefined;
+  volSlider.addEventListener("input", () => {
     const val = Number(volSlider.value);
     $("volume-val").textContent = `${val}%`;
-    try {
-      state.player = await api.setVolume(val);
-    } catch (err) {
-      showError(err);
-    }
+    window.clearTimeout(volTimer); // debounce: tránh dồn lệnh vào pipe mpv
+    volTimer = window.setTimeout(async () => {
+      try {
+        state.player = await api.setVolume(val);
+      } catch (err) {
+        showError(err);
+      }
+    }, 120);
   });
 }
 
@@ -371,6 +405,27 @@ async function init() {
   } catch (err) {
     showError(err);
   }
+  // Đồng bộ UI khi backend tự chuyển bài lúc hết bài
+  window.setInterval(async () => {
+    try {
+      const p = await api.getPlayerStatus();
+      const o = state.player;
+      if (
+        !o ||
+        o.current_track?.id !== p.current_track?.id ||
+        o.is_playing !== p.is_playing ||
+        o.queue_len !== p.queue_len
+      ) {
+        state.player = p;
+        state.queue = await api.getQueue();
+        renderPlayer();
+        if (state.activeTab === "queue") renderTracks();
+        if (p.current_track) setStatus(`Đang phát: ${p.current_track.title}`);
+      }
+    } catch {
+      /* bỏ qua lỗi poll */
+    }
+  }, 1500);
 }
 
 init();

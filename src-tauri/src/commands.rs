@@ -1,6 +1,6 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
@@ -42,10 +42,52 @@ fn build_status(state: &AppState) -> AppResult<PlayerStatus> {
     })
 }
 
+
+fn lk<T>(m: &Mutex<T>) -> AppResult<MutexGuard<'_, T>> {
+    m.lock()
+        .map_err(|_| AppError::InvalidState("Khóa trạng thái bị lỗi".into()))
+}
+
+/// Chạy tác vụ nặng (yt-dlp, mpv IPC) ngoài main thread để UI không bị đơ
+async fn run_blocking<T, F>(app: AppHandle, f: F) -> AppResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce(&AppState) -> AppResult<T> + Send + 'static,
+{
+    tokio::task::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        f(&state)
+    })
+    .await
+    .map_err(|e| AppError::InvalidState(format!("Lỗi tác vụ nền: {e}")))?
+}
+
+/// Chuyển bài kế tiếp. `restore`: nếu phát lỗi thì trả index về như cũ (bấm Next thủ công);
+/// khi tự chuyển bài lúc hết bài thì không restore để có thể bỏ qua bài lỗi.
+pub fn advance_next(state: &AppState, restore: bool) -> AppResult<()> {
+    let old_idx = lk(&state.queue)?.current_index();
+    let next = lk(&state.queue)?.next();
+    match next {
+        Some(track) => {
+            if let Err(e) = play_resolved_track(state, &track) {
+                if restore {
+                    lk(&state.queue)?.set_index(old_idx);
+                }
+                return Err(e);
+            }
+        }
+        None => {
+            lk(&state.player)?.stop()?;
+            *lk(&state.is_playing)? = false;
+        }
+    }
+    Ok(())
+}
+
 fn resolve_playable_url(track: &Track) -> AppResult<String> {
     match track.source {
         TrackSource::Local => Ok(track.uri.clone()),
-        TrackSource::YtMusic => ytdlp::get_audio_stream_url(&track.uri),
+        TrackSource::YtMusic => ytdlp::get_audio_stream_url_cached(&track.uri),
     }
 }
 
@@ -63,7 +105,29 @@ fn play_resolved_track(state: &AppState, track: &Track) -> AppResult<()> {
         .lock()
         .map_err(|_| AppError::InvalidState("Khóa trạng thái phát bị lỗi".into()))?;
     *is_playing = true;
+    drop(is_playing);
+
+    // Tải trước link bài kế tiếp ở luồng riêng để chuyển bài gần như tức thì
+    if let Ok(q) = state.queue.lock() {
+        if let Some(next) = q.peek_next() {
+            if next.source == TrackSource::YtMusic {
+                std::thread::spawn(move || {
+                    let _ = ytdlp::get_audio_stream_url_cached(&next.uri);
+                });
+            }
+        }
+    }
     Ok(())
+}
+
+/// Frontend gọi khi người dùng rê chuột vào bài hát: tải trước link để bấm Phát là có nhạc ngay
+#[tauri::command]
+pub fn prefetch_track(track: Track) {
+    if track.source == TrackSource::YtMusic {
+        std::thread::spawn(move || {
+            let _ = ytdlp::get_audio_stream_url_cached(&track.uri);
+        });
+    }
 }
 
 #[tauri::command]
@@ -82,35 +146,36 @@ pub async fn scan_local_folder(folder_path: String) -> AppResult<Vec<Track>> {
 }
 
 #[tauri::command]
-pub fn play_track_now(state: State<'_, AppState>, track: Track) -> AppResult<PlayerStatus> {
-    {
-        let mut queue = state
-            .queue
-            .lock()
-            .map_err(|_| AppError::InvalidState("Khóa queue bị lỗi".into()))?;
-        queue.set_queue(vec![track.clone()], 0);
-    }
-    play_resolved_track(&state, &track)?;
-    build_status(&state)
+pub async fn play_track_now(app: AppHandle, track: Track) -> AppResult<PlayerStatus> {
+    run_blocking(app, move |state| {
+        lk(&state.queue)?.set_queue(vec![track.clone()], 0);
+        play_resolved_track(state, &track)?;
+        build_status(state)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn play_tracks_queue(
-    state: State<'_, AppState>,
+pub async fn play_tracks_queue(
+    app: AppHandle,
     tracks: Vec<Track>,
     start_index: usize,
 ) -> AppResult<PlayerStatus> {
-    let selected = {
-        let mut queue = state
-            .queue
-            .lock()
-            .map_err(|_| AppError::InvalidState("Khóa queue bị lỗi".into()))?;
-        queue.set_queue(tracks, start_index)
-    }
-    .ok_or_else(|| AppError::NotFound("Danh sách phát trống".into()))?;
-
-    play_resolved_track(&state, &selected)?;
-    build_status(&state)
+    run_blocking(app, move |state| {
+        let old_tracks = lk(&state.queue)?.list();
+        let old_idx = lk(&state.queue)?.current_index();
+        let selected = lk(&state.queue)?
+            .set_queue(tracks, start_index)
+            .ok_or_else(|| AppError::NotFound("Danh sách phát trống".into()))?;
+        if let Err(e) = play_resolved_track(state, &selected) {
+            let mut q = lk(&state.queue)?;
+            q.set_queue(old_tracks, old_idx.unwrap_or(0));
+            q.set_index(old_idx);
+            return Err(e);
+        }
+        build_status(state)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -156,49 +221,28 @@ pub fn toggle_pause(state: State<'_, AppState>) -> AppResult<PlayerStatus> {
 }
 
 #[tauri::command]
-pub fn next_track(state: State<'_, AppState>) -> AppResult<PlayerStatus> {
-    let next = {
-        let mut queue = state
-            .queue
-            .lock()
-            .map_err(|_| AppError::InvalidState("Khóa queue bị lỗi".into()))?;
-        queue.next()
-    };
-
-    if let Some(track) = next {
-        play_resolved_track(&state, &track)?;
-    } else {
-        let mut player = state
-            .player
-            .lock()
-            .map_err(|_| AppError::InvalidState("Khóa player bị lỗi".into()))?;
-        player.stop()?;
-        drop(player);
-        let mut is_playing = state
-            .is_playing
-            .lock()
-            .map_err(|_| AppError::InvalidState("Khóa trạng thái phát bị lỗi".into()))?;
-        *is_playing = false;
-    }
-
-    build_status(&state)
+pub async fn next_track(app: AppHandle) -> AppResult<PlayerStatus> {
+    run_blocking(app, |state| {
+        advance_next(state, true)?;
+        build_status(state)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn prev_track(state: State<'_, AppState>) -> AppResult<PlayerStatus> {
-    let prev = {
-        let mut queue = state
-            .queue
-            .lock()
-            .map_err(|_| AppError::InvalidState("Khóa queue bị lỗi".into()))?;
-        queue.prev()
-    };
-
-    if let Some(track) = prev {
-        play_resolved_track(&state, &track)?;
-    }
-
-    build_status(&state)
+pub async fn prev_track(app: AppHandle) -> AppResult<PlayerStatus> {
+    run_blocking(app, |state| {
+        let old_idx = lk(&state.queue)?.current_index();
+        let prev = lk(&state.queue)?.prev();
+        if let Some(track) = prev {
+            if let Err(e) = play_resolved_track(state, &track) {
+                lk(&state.queue)?.set_index(old_idx);
+                return Err(e);
+            }
+        }
+        build_status(state)
+    })
+    .await
 }
 
 #[tauri::command]

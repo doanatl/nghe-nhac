@@ -49,22 +49,48 @@ pub fn run() {
     info!(?db_path, "Mở cơ sở dữ liệu SQLite");
     let database = Database::open(&db_path).expect("Không thể khởi tạo cơ sở dữ liệu SQLite");
 
+    let (eof_tx, eof_rx) = std::sync::mpsc::channel::<()>();
     let app_state = AppState {
-        player: Mutex::new(MpvPlayer::new()),
+        player: Mutex::new(MpvPlayer::new(eof_tx)),
         queue: Mutex::new(PlayQueue::new()),
         is_playing: Mutex::new(false),
         db: Mutex::new(database),
     };
 
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_or_recreate_main_window(app);
+        }))
         .manage(app_state)
-        .setup(|app| {
+        .setup(move |app| {
+            // Khởi động sẵn mpv để lần phát đầu tiên không phải chờ
+            let warm = app.handle().clone();
+            std::thread::spawn(move || {
+                if let Ok(mut p) = warm.state::<AppState>().player.lock() {
+                    let _ = p.ensure_started();
+                }
+            });
+
+            // Tự chuyển bài khi mpv báo phát hết bài
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                for _ in eof_rx {
+                    let state = handle.state::<AppState>();
+                    for _ in 0..3 {
+                        match commands::advance_next(&state, false) {
+                            Ok(()) => break,
+                            Err(e) => warn!(error = %e, "Bài kế tiếp lỗi, thử bỏ qua"),
+                        }
+                    }
+                }
+            });
+
             // Tạo System Tray: khi bấm X sẽ hủy cửa sổ WebView2 để giải phóng RAM khi chơi game
             let show_i = MenuItem::with_id(app, "show", "Mở MyVibe", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Thoát hoàn toàn", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
 
-            let _tray = TrayIconBuilder::new()
+            let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .tooltip("MyVibe")
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -79,13 +105,18 @@ pub fn run() {
                     }
                     _ => {}
                 })
-                .build(app)?;
+                ;
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            let _tray = tray.build(app)?;
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::search_ytmusic,
             commands::scan_local_folder,
+            commands::prefetch_track,
             commands::play_track_now,
             commands::play_tracks_queue,
             commands::add_to_queue,
